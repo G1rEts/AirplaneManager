@@ -167,6 +167,12 @@ namespace AirplaneManager.Tests
             Console.ResetColor();
             Console.WriteLine();
 
+            if (!Console.IsInputRedirected)
+            {
+                Console.WriteLine("Нажмите любую клавишу для закрытия окна...");
+                Console.ReadKey();
+            }
+
             return failedTests == 0 ? 0 : 1;
         }
     }

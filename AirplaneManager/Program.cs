@@ -12,8 +12,15 @@ namespace AirplaneManager
         [STAThread]
         static int Main(string[] args)
         {
-            // Режим запуска модульных тестов при передаче аргумента "test"
-            if (args != null && args.Any(a => a.Equals("test", StringComparison.OrdinalIgnoreCase)))
+            // Переключатель режима работы:
+            // "test" — запуск модульных тестов в отдельном окне консоли
+            // ""     — запуск графического интерфейса
+            string mode = "";
+
+            bool isTestMode = mode.Equals("test", StringComparison.OrdinalIgnoreCase) ||
+                              (args != null && args.Any(a => a.Equals("test", StringComparison.OrdinalIgnoreCase)));
+
+            if (isTestMode)
             {
                 return TestRunner.RunAll();
             }
