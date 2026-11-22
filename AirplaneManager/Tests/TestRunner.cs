@@ -37,7 +37,7 @@ namespace AirplaneManager.Tests
         public static int RunAll()
         {
             InitConsole();
-            Console.WriteLine("ЗАПУСК МОДУЛЬНЫХ ТЕСТОВ");
+            Console.WriteLine(" ЗАПУСК МОДУЛЬНЫХ ТЕСТОВ");
 
             var assembly = Assembly.GetExecutingAssembly();
             var testClasses = new List<Type>();
@@ -144,8 +144,7 @@ namespace AirplaneManager.Tests
             stopwatch.Stop();
 
             Console.WriteLine();
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine("--------------------------------------------------");
+            Console.WriteLine("==================================================");
             Console.WriteLine($"Всего тестов:     {totalTests}");
             Console.ForegroundColor = ConsoleColor.Green;
             Console.WriteLine($"Успешно пройдено: {passedTests}");
@@ -156,9 +155,7 @@ namespace AirplaneManager.Tests
             }
             Console.ResetColor();
             Console.WriteLine($"Время выполнения: {stopwatch.ElapsedMilliseconds} мс");
-            Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("==================================================");
-            Console.ResetColor();
             Console.WriteLine();
 
             if (!Console.IsInputRedirected)

@@ -15,7 +15,7 @@ namespace AirplaneManager
             // Переключатель режима работы:
             // "test" — запуск модульных тестов в отдельном окне консоли
             // ""     — запуск графического интерфейса
-            string mode = "";
+            string mode = "test";
 
             bool isTestMode = mode.Equals("test", StringComparison.OrdinalIgnoreCase) ||
                               (args != null && args.Any(a => a.Equals("test", StringComparison.OrdinalIgnoreCase)));
