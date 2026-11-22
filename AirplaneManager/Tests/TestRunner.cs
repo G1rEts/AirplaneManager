@@ -37,13 +37,7 @@ namespace AirplaneManager.Tests
         public static int RunAll()
         {
             InitConsole();
-
-            Console.WriteLine();
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine("==================================================");
-            Console.WriteLine("          ЗАПУСК МОДУЛЬНЫХ ТЕСТОВ (LAB 8)         ");
-            Console.WriteLine("==================================================");
-            Console.ResetColor();
+            Console.WriteLine("ЗАПУСК МОДУЛЬНЫХ ТЕСТОВ");
 
             var assembly = Assembly.GetExecutingAssembly();
             var testClasses = new List<Type>();
