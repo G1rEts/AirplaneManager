@@ -17,6 +17,7 @@
   <ItemGroup>
     <PackageReference Include="MySql.Data" Version="26.7.0" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
   </ItemGroup>
 
   <ItemGroup>
