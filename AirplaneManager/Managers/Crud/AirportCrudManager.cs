@@ -2,30 +2,48 @@
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using log4net;
 
 namespace AirplaneManager.Managers.Crud
 {
     public static class AirportCrudManager
     {
+        private static readonly ILog log = LogManager.GetLogger(MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(AirportCrudManager));
+
         #region Методы работы с БД
 
         // Добавление нового аэропорта в базу данных
         public static void Add(Airport airport)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка добавления аэропорта: название={airport.Name}, код={airport.Code}, город={airport.City}");
+            try
             {
-                connection.Open();
-                string sql = "INSERT INTO airports (name, code, city, country) VALUES (@name, @code, @city, @country);";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@name", airport.Name);
-                    cmd.Parameters.AddWithValue("@code", airport.Code);
-                    cmd.Parameters.AddWithValue("@city", airport.City);
-                    cmd.Parameters.AddWithValue("@country", airport.Country);
+                    connection.Open();
+                    string sql = "INSERT INTO airports (name, code, city, country) VALUES (@name, @code, @city, @country);";
 
-                    cmd.ExecuteNonQuery();
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@name", airport.Name);
+                        cmd.Parameters.AddWithValue("@code", airport.Code);
+                        cmd.Parameters.AddWithValue("@city", airport.City);
+                        cmd.Parameters.AddWithValue("@country", airport.Country);
+
+                        cmd.ExecuteNonQuery();
+                        if (cmd.LastInsertedId > 0)
+                        {
+                            airport.Id = (int)cmd.LastInsertedId;
+                        }
+                    }
                 }
+                log.Info($"Добавлен новый аэропорт: ID={airport.Id}, Код={airport.Code}, Название={airport.Name}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при добавлении аэропорта {airport.Name} в БД", ex);
+                throw;
             }
         }
 
@@ -93,37 +111,61 @@ namespace AirplaneManager.Managers.Crud
         // Обновление данных существующего аэропорта
         public static void Update(Airport airport)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка обновления аэропорта ID={airport.Id}");
+            try
             {
-                connection.Open();
-                string sql = "UPDATE airports SET name = @name, code = @code, city = @city, country = @country WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", airport.Id);
-                    cmd.Parameters.AddWithValue("@name", airport.Name);
-                    cmd.Parameters.AddWithValue("@code", airport.Code);
-                    cmd.Parameters.AddWithValue("@city", airport.City);
-                    cmd.Parameters.AddWithValue("@country", airport.Country);
+                    connection.Open();
+                    string sql = "UPDATE airports SET name = @name, code = @code, city = @city, country = @country WHERE id = @id;";
 
-                    cmd.ExecuteNonQuery();
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@id", airport.Id);
+                        cmd.Parameters.AddWithValue("@name", airport.Name);
+                        cmd.Parameters.AddWithValue("@code", airport.Code);
+                        cmd.Parameters.AddWithValue("@city", airport.City);
+                        cmd.Parameters.AddWithValue("@country", airport.Country);
+
+                        int rowsAffected = cmd.ExecuteNonQuery();
+                        if (rowsAffected == 0)
+                        {
+                            log.Warn($"Запись для обновления не найдена: аэропорт ID={airport.Id}");
+                        }
+                    }
                 }
+                log.Info($"Обновлены данные аэропорта ID={airport.Id} (Код={airport.Code})");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при обновлении аэропорта ID={airport.Id}", ex);
+                throw;
             }
         }
 
         // Удаление аэропорта по ID
         public static void Delete(int airportId)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка удаления аэропорта ID={airportId}");
+            try
             {
-                connection.Open();
-                string sql = "DELETE FROM airports WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", airportId);
-                    cmd.ExecuteNonQuery();
+                    connection.Open();
+                    string sql = "DELETE FROM airports WHERE id = @id;";
+
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@id", airportId);
+                        cmd.ExecuteNonQuery();
+                    }
                 }
+                log.Info($"Удален аэропорт с ID={airportId}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при удалении аэропорта ID={airportId}", ex);
+                throw;
             }
         }
 

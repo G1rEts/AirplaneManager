@@ -230,7 +230,7 @@ namespace AirplaneManager
             btnAirplanes = UiStyleHelper.CreateSidebarButton("Самолеты", btnY += 48, (s, e) => OnSidebarButtonClick(btnAirplanes, EntityType.Airplane));
             btnAttendants = UiStyleHelper.CreateSidebarButton("Стюардессы", btnY += 48, (s, e) => OnSidebarButtonClick(btnAttendants, EntityType.FlightAttendant));
             btnPassengers = UiStyleHelper.CreateSidebarButton("Пассажиры", btnY += 48, (s, e) => OnSidebarButtonClick(btnPassengers, EntityType.Passenger));
-            btnSettings = UiStyleHelper.CreateSidebarButton("Настройки", btnY += 65, (s, e) => MessageBox.Show("Это настройки"));
+            btnSettings = UiStyleHelper.CreateSidebarButton("Настройки", btnY += 65, (s, e) => OpenSettingsDialog());
 
             pnlSidebar.Controls.AddRange(new Control[] {
                 btnRoutes, btnFlights, btnAirports, btnPilots, btnAirplanes, btnAttendants, btnPassengers, btnSettings

@@ -2,27 +2,45 @@
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using log4net;
 
 namespace AirplaneManager.Managers.Crud
 {
     public static class AirplaneCrudManager
     {
+        private static readonly ILog log = LogManager.GetLogger(MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(AirplaneCrudManager));
+
         #region Методы работы с БД
 
         // Добавление нового самолета в базу данных
         public static void Add(Airplane airplane)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка добавления самолета: модель={airplane.Model}, вместимость={airplane.Capacity}");
+            try
             {
-                connection.Open();
-                string sql = "INSERT INTO airplanes (model, capacity) VALUES (@model, @capacity);";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@model", airplane.Model);
-                    cmd.Parameters.AddWithValue("@capacity", airplane.Capacity);
-                    cmd.ExecuteNonQuery();
+                    connection.Open();
+                    string sql = "INSERT INTO airplanes (model, capacity) VALUES (@model, @capacity);";
+
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@model", airplane.Model);
+                        cmd.Parameters.AddWithValue("@capacity", airplane.Capacity);
+                        cmd.ExecuteNonQuery();
+                        if (cmd.LastInsertedId > 0)
+                        {
+                            airplane.Id = (int)cmd.LastInsertedId;
+                        }
+                    }
                 }
+                log.Info($"Добавлен новый самолет: ID={airplane.Id}, Модель={airplane.Model}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при добавлении самолета {airplane.Model} в БД", ex);
+                throw;
             }
         }
 
@@ -88,34 +106,58 @@ namespace AirplaneManager.Managers.Crud
         // Обновление данных самолета
         public static void Update(Airplane airplane)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка обновления самолета ID={airplane.Id}");
+            try
             {
-                connection.Open();
-                string sql = "UPDATE airplanes SET model = @model, capacity = @capacity WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", airplane.Id);
-                    cmd.Parameters.AddWithValue("@model", airplane.Model);
-                    cmd.Parameters.AddWithValue("@capacity", airplane.Capacity);
-                    cmd.ExecuteNonQuery();
+                    connection.Open();
+                    string sql = "UPDATE airplanes SET model = @model, capacity = @capacity WHERE id = @id;";
+
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@id", airplane.Id);
+                        cmd.Parameters.AddWithValue("@model", airplane.Model);
+                        cmd.Parameters.AddWithValue("@capacity", airplane.Capacity);
+                        int rowsAffected = cmd.ExecuteNonQuery();
+                        if (rowsAffected == 0)
+                        {
+                            log.Warn($"Запись для обновления не найдена: самолет ID={airplane.Id}");
+                        }
+                    }
                 }
+                log.Info($"Обновлены данные самолета ID={airplane.Id} (Модель={airplane.Model})");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при обновлении самолета ID={airplane.Id}", ex);
+                throw;
             }
         }
 
         // Удаление самолета по ID
         public static void Delete(int airplaneId)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка удаления самолета ID={airplaneId}");
+            try
             {
-                connection.Open();
-                string sql = "DELETE FROM airplanes WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", airplaneId);
-                    cmd.ExecuteNonQuery();
+                    connection.Open();
+                    string sql = "DELETE FROM airplanes WHERE id = @id;";
+
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@id", airplaneId);
+                        cmd.ExecuteNonQuery();
+                    }
                 }
+                log.Info($"Удален самолет с ID={airplaneId}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при удалении самолета ID={airplaneId}", ex);
+                throw;
             }
         }
 

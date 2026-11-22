@@ -2,78 +2,93 @@
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using log4net;
 
 namespace AirplaneManager.Managers.Crud
 {
     // Менеджер базы данных для рейсов и связующих таблиц
     public static class FlightCrudManager
     {
+        private static readonly ILog log = LogManager.GetLogger(MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(FlightCrudManager));
+
         // Добавление нового рейса и связывание экипажа и пассажиров
         public static void Add(Flight flight, List<int> pilotIds, List<int> attendantIds)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка добавления рейса: дата={flight.FlightDate:yyyy-MM-dd HH:mm}, маршрут={flight.Route?.RouteNumber}");
+            try
             {
-                connection.Open();
-
-                string sqlFlight = @"INSERT INTO flights (flight_date, route_id, airplane_id) 
-                                     VALUES (@flightDate, @routeId, @airplaneId);
-                                     SELECT LAST_INSERT_ID();";
-
-                long flightId;
-                using (var cmd = new MySqlCommand(sqlFlight, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@flightDate", flight.FlightDate);
-                    cmd.Parameters.AddWithValue("@routeId", flight.Route.Id);
+                    connection.Open();
 
-                    if (flight.Airplane != null)
-                        cmd.Parameters.AddWithValue("@airplaneId", flight.Airplane.Id);
-                    else
-                        cmd.Parameters.AddWithValue("@airplaneId", DBNull.Value);
+                    string sqlFlight = @"INSERT INTO flights (flight_date, route_id, airplane_id) 
+                                         VALUES (@flightDate, @routeId, @airplaneId);
+                                         SELECT LAST_INSERT_ID();";
 
-                    flightId = Convert.ToInt64(cmd.ExecuteScalar());
-                }
-
-                // Сохраняем пассажиров
-                if (flight.Passengers != null)
-                {
-                    foreach (var p in flight.Passengers)
+                    long flightId;
+                    using (var cmd = new MySqlCommand(sqlFlight, connection))
                     {
-                        using (var cmdPass = new MySqlCommand("INSERT INTO flight_passengers (flight_id, passenger_id) VALUES (@fId, @pId);", connection))
+                        cmd.Parameters.AddWithValue("@flightDate", flight.FlightDate);
+                        cmd.Parameters.AddWithValue("@routeId", flight.Route?.Id ?? (object)DBNull.Value);
+
+                        if (flight.Airplane != null)
+                            cmd.Parameters.AddWithValue("@airplaneId", flight.Airplane.Id);
+                        else
+                            cmd.Parameters.AddWithValue("@airplaneId", DBNull.Value);
+
+                        flightId = Convert.ToInt64(cmd.ExecuteScalar());
+                    }
+
+                    // Сохраняем пассажиров
+                    if (flight.Passengers != null)
+                    {
+                        foreach (var p in flight.Passengers)
                         {
-                            cmdPass.Parameters.AddWithValue("@fId", flightId);
-                            cmdPass.Parameters.AddWithValue("@pId", p.Id);
-                            cmdPass.ExecuteNonQuery();
+                            using (var cmdPass = new MySqlCommand("INSERT INTO flight_passengers (flight_id, passenger_id) VALUES (@fId, @pId);", connection))
+                            {
+                                cmdPass.Parameters.AddWithValue("@fId", flightId);
+                                cmdPass.Parameters.AddWithValue("@pId", p.Id);
+                                cmdPass.ExecuteNonQuery();
+                            }
                         }
                     }
-                }
 
-                // Сохраняем пилотов
-                if (pilotIds != null)
-                {
-                    foreach (var pilotId in pilotIds)
+                    // Сохраняем пилотов
+                    if (pilotIds != null)
                     {
-                        using (var cmdPilot = new MySqlCommand("INSERT INTO flight_pilots (flight_id, pilot_id) VALUES (@fId, @pId);", connection))
+                        foreach (var pilotId in pilotIds)
                         {
-                            cmdPilot.Parameters.AddWithValue("@fId", flightId);
-                            cmdPilot.Parameters.AddWithValue("@pId", pilotId);
-                            cmdPilot.ExecuteNonQuery();
+                            using (var cmdPilot = new MySqlCommand("INSERT INTO flight_pilots (flight_id, pilot_id) VALUES (@fId, @pId);", connection))
+                            {
+                                cmdPilot.Parameters.AddWithValue("@fId", flightId);
+                                cmdPilot.Parameters.AddWithValue("@pId", pilotId);
+                                cmdPilot.ExecuteNonQuery();
+                            }
                         }
                     }
-                }
 
-                // Сохраняем стюардесс
-                if (attendantIds != null)
-                {
-                    foreach (var attId in attendantIds)
+                    // Сохраняем стюардесс
+                    if (attendantIds != null)
                     {
-                        using (var cmdAtt = new MySqlCommand("INSERT INTO flight_flight_attendants (flight_id, flight_attendant_id) VALUES (@fId, @aId);", connection))
+                        foreach (var attId in attendantIds)
                         {
-                            cmdAtt.Parameters.AddWithValue("@fId", flightId);
-                            cmdAtt.Parameters.AddWithValue("@aId", attId);
-                            cmdAtt.ExecuteNonQuery();
+                            using (var cmdAtt = new MySqlCommand("INSERT INTO flight_flight_attendants (flight_id, flight_attendant_id) VALUES (@fId, @aId);", connection))
+                            {
+                                cmdAtt.Parameters.AddWithValue("@fId", flightId);
+                                cmdAtt.Parameters.AddWithValue("@aId", attId);
+                                cmdAtt.ExecuteNonQuery();
+                            }
                         }
                     }
+
+                    log.Info($"Добавлен новый рейс: ID={flightId}, маршрут={flight.Route?.RouteNumber}");
                 }
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при добавлении рейса в БД", ex);
+                throw;
             }
         }
 
@@ -203,86 +218,106 @@ namespace AirplaneManager.Managers.Crud
         // Обновление рейса и перезапись промежуточных таблиц связей
         public static void Update(Flight flight, List<int> pilotIds, List<int> attendantIds)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка обновления рейса ID={flight.Id}");
+            try
             {
-                connection.Open();
-
-                // 1. Обновляем основные данные рейса
-                string sql = @"UPDATE flights 
-                               SET flight_date = @flightDate, route_id = @routeId, airplane_id = @airplaneId 
-                               WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", flight.Id);
-                    cmd.Parameters.AddWithValue("@flightDate", flight.FlightDate);
-                    cmd.Parameters.AddWithValue("@routeId", flight.Route.Id);
+                    connection.Open();
 
-                    if (flight.Airplane != null)
-                        cmd.Parameters.AddWithValue("@airplaneId", flight.Airplane.Id);
-                    else
-                        cmd.Parameters.AddWithValue("@airplaneId", DBNull.Value);
+                    // 1. Обновляем основные данные рейса
+                    string sql = @"UPDATE flights 
+                                   SET flight_date = @flightDate, route_id = @routeId, airplane_id = @airplaneId 
+                                   WHERE id = @id;";
 
-                    cmd.ExecuteNonQuery();
-                }
-
-                // 2. Перезаписываем связи пассажиров
-                new MySqlCommand($"DELETE FROM flight_passengers WHERE flight_id = {flight.Id};", connection).ExecuteNonQuery();
-                if (flight.Passengers != null)
-                {
-                    foreach (var p in flight.Passengers)
+                    using (var cmd = new MySqlCommand(sql, connection))
                     {
-                        using (var cmdPass = new MySqlCommand("INSERT INTO flight_passengers (flight_id, passenger_id) VALUES (@fId, @pId);", connection))
+                        cmd.Parameters.AddWithValue("@id", flight.Id);
+                        cmd.Parameters.AddWithValue("@flightDate", flight.FlightDate);
+                        cmd.Parameters.AddWithValue("@routeId", flight.Route?.Id ?? (object)DBNull.Value);
+
+                        if (flight.Airplane != null)
+                            cmd.Parameters.AddWithValue("@airplaneId", flight.Airplane.Id);
+                        else
+                            cmd.Parameters.AddWithValue("@airplaneId", DBNull.Value);
+
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // 2. Перезаписываем связи пассажиров
+                    new MySqlCommand($"DELETE FROM flight_passengers WHERE flight_id = {flight.Id};", connection).ExecuteNonQuery();
+                    if (flight.Passengers != null)
+                    {
+                        foreach (var p in flight.Passengers)
                         {
-                            cmdPass.Parameters.AddWithValue("@fId", flight.Id);
-                            cmdPass.Parameters.AddWithValue("@pId", p.Id);
-                            cmdPass.ExecuteNonQuery();
+                            using (var cmdPass = new MySqlCommand("INSERT INTO flight_passengers (flight_id, passenger_id) VALUES (@fId, @pId);", connection))
+                            {
+                                cmdPass.Parameters.AddWithValue("@fId", flight.Id);
+                                cmdPass.Parameters.AddWithValue("@pId", p.Id);
+                                cmdPass.ExecuteNonQuery();
+                            }
+                        }
+                    }
+
+                    // 3. Перезаписываем связи пилотов
+                    new MySqlCommand($"DELETE FROM flight_pilots WHERE flight_id = {flight.Id};", connection).ExecuteNonQuery();
+                    if (pilotIds != null)
+                    {
+                        foreach (var pilotId in pilotIds)
+                        {
+                            using (var cmdPilot = new MySqlCommand("INSERT INTO flight_pilots (flight_id, pilot_id) VALUES (@fId, @pId);", connection))
+                            {
+                                cmdPilot.Parameters.AddWithValue("@fId", flight.Id);
+                                cmdPilot.Parameters.AddWithValue("@pId", pilotId);
+                                cmdPilot.ExecuteNonQuery();
+                            }
+                        }
+                    }
+
+                    // 4. Перезаписываем связи стюардесс
+                    new MySqlCommand($"DELETE FROM flight_flight_attendants WHERE flight_id = {flight.Id};", connection).ExecuteNonQuery();
+                    if (attendantIds != null)
+                    {
+                        foreach (var attId in attendantIds)
+                        {
+                            using (var cmdAtt = new MySqlCommand("INSERT INTO flight_flight_attendants (flight_id, flight_attendant_id) VALUES (@fId, @aId);", connection))
+                            {
+                                cmdAtt.Parameters.AddWithValue("@fId", flight.Id);
+                                cmdAtt.Parameters.AddWithValue("@aId", attId);
+                                cmdAtt.ExecuteNonQuery();
+                            }
                         }
                     }
                 }
-
-                // 3. Перезаписываем связи пилотов
-                new MySqlCommand($"DELETE FROM flight_pilots WHERE flight_id = {flight.Id};", connection).ExecuteNonQuery();
-                if (pilotIds != null)
-                {
-                    foreach (var pilotId in pilotIds)
-                    {
-                        using (var cmdPilot = new MySqlCommand("INSERT INTO flight_pilots (flight_id, pilot_id) VALUES (@fId, @pId);", connection))
-                        {
-                            cmdPilot.Parameters.AddWithValue("@fId", flight.Id);
-                            cmdPilot.Parameters.AddWithValue("@pId", pilotId);
-                            cmdPilot.ExecuteNonQuery();
-                        }
-                    }
-                }
-
-                // 4. Перезаписываем связи стюардесс
-                new MySqlCommand($"DELETE FROM flight_flight_attendants WHERE flight_id = {flight.Id};", connection).ExecuteNonQuery();
-                if (attendantIds != null)
-                {
-                    foreach (var attId in attendantIds)
-                    {
-                        using (var cmdAtt = new MySqlCommand("INSERT INTO flight_flight_attendants (flight_id, flight_attendant_id) VALUES (@fId, @aId);", connection))
-                        {
-                            cmdAtt.Parameters.AddWithValue("@fId", flight.Id);
-                            cmdAtt.Parameters.AddWithValue("@aId", attId);
-                            cmdAtt.ExecuteNonQuery();
-                        }
-                    }
-                }
+                log.Info($"Обновлены данные рейса ID={flight.Id}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при обновлении рейса ID={flight.Id}", ex);
+                throw;
             }
         }
 
         // Каскадное удаление связей и самого рейса по ID
         public static void Delete(int flightId)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка удаления рейса ID={flightId}");
+            try
             {
-                connection.Open();
-                new MySqlCommand($"DELETE FROM flight_passengers WHERE flight_id = {flightId};", connection).ExecuteNonQuery();
-                new MySqlCommand($"DELETE FROM flight_pilots WHERE flight_id = {flightId};", connection).ExecuteNonQuery();
-                new MySqlCommand($"DELETE FROM flight_flight_attendants WHERE flight_id = {flightId};", connection).ExecuteNonQuery();
-                new MySqlCommand($"DELETE FROM flights WHERE id = {flightId};", connection).ExecuteNonQuery();
+                using (var connection = DatabaseHelper.GetConnection())
+                {
+                    connection.Open();
+                    new MySqlCommand($"DELETE FROM flight_passengers WHERE flight_id = {flightId};", connection).ExecuteNonQuery();
+                    new MySqlCommand($"DELETE FROM flight_pilots WHERE flight_id = {flightId};", connection).ExecuteNonQuery();
+                    new MySqlCommand($"DELETE FROM flight_flight_attendants WHERE flight_id = {flightId};", connection).ExecuteNonQuery();
+                    new MySqlCommand($"DELETE FROM flights WHERE id = {flightId};", connection).ExecuteNonQuery();
+                }
+                log.Info($"Удален рейс с ID={flightId}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при удалении рейса ID={flightId}", ex);
+                throw;
             }
         }
 

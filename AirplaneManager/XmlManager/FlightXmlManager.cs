@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Xml.Linq;
 using AirplaneManager.Managers;
 using AirplaneManager.Managers.Crud;
 using AirplaneManager.Models;
+using log4net;
 using MySql.Data.MySqlClient;
 
 namespace AirplaneManager.XmlManager
@@ -14,12 +16,16 @@ namespace AirplaneManager.XmlManager
     // Менеджер экспорта и импорта рейсов в формате XML через LINQ to XML
     public static class FlightXmlManager
     {
+        private static readonly ILog log = LogManager.GetLogger(MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(FlightXmlManager));
         private const string DateFormat = "yyyy-MM-dd HH:mm";
 
         // Экспорт списка рейсов в файл формата XML
         public static void ExportFlights(string filePath, List<Flight> flights)
         {
-            var root = new XElement("flights");
+            log.Info($"Начата выгрузка данных в XML: {filePath}");
+            try
+            {
+                var root = new XElement("flights");
 
             foreach (var f in flights)
             {
@@ -125,10 +131,20 @@ namespace AirplaneManager.XmlManager
 
             var doc = new XDocument(new XDeclaration("1.0", "utf-8", "yes"), root);
             doc.Save(filePath);
+            log.Info($"Успешно выгружено в XML рейсов: {flights.Count}. Файл: {filePath}");
         }
+        catch (Exception ex)
+        {
+            log.Error($"Ошибка при выгрузке данных в XML ({filePath})", ex);
+            throw;
+        }
+    }
 
-        // Импорт списка рейсов из XML-файла в оперативную память
-        public static List<Flight> ImportFlights(string filePath)
+    // Импорт списка рейсов из XML-файла в оперативную память
+    public static List<Flight> ImportFlights(string filePath)
+    {
+        log.Info($"Начата загрузка данных из XML: {filePath}");
+        try
         {
             if (!File.Exists(filePath))
                 throw new FileNotFoundException("Указанный XML-файл не найден.", filePath);
@@ -236,11 +252,29 @@ namespace AirplaneManager.XmlManager
                 result.Add(new Flight(flightId, flightDate, route, airplane, passengers, pilots, attendants));
             }
 
+            if (result.Count == 0)
+            {
+                log.Warn($"XML-файл не содержит записей рейсов: {filePath}");
+            }
+            else
+            {
+                log.Info($"Успешно загружено из XML записей рейсов: {result.Count}");
+            }
+
             return result;
         }
+        catch (Exception ex)
+        {
+            log.Error($"Ошибка при чтении XML-файла ({filePath})", ex);
+            throw;
+        }
+    }
 
-        // Импорт рейсов из XML напрямую в базу данных MySQL со связыванием справочников
-        public static int ImportFlightsToDatabase(string filePath, bool clearExisting = false)
+    // Импорт рейсов из XML напрямую в базу данных MySQL со связыванием справочников
+    public static int ImportFlightsToDatabase(string filePath, bool clearExisting = false)
+    {
+        log.Info($"Начат импорт рейсов из XML в БД: {filePath}, режим очистки: {clearExisting}");
+        try
         {
             var flights = ImportFlights(filePath);
             if (flights.Count == 0) return 0;
@@ -326,7 +360,14 @@ namespace AirplaneManager.XmlManager
                 insertedCount++;
             }
 
+            log.Info($"Успешно импортировано в базу данных рейсов: {insertedCount}");
             return insertedCount;
+        }
+        catch (Exception ex)
+        {
+            log.Error($"Ошибка при импорте рейсов из XML в БД ({filePath})", ex);
+            throw;
+        }
         }
 
         // Парсинг XML-узла аэропорта с защитой от отсутствующих атрибутов

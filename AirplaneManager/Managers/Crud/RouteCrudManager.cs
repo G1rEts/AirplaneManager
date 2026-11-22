@@ -2,31 +2,49 @@
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using log4net;
 
 namespace AirplaneManager.Managers.Crud
 {
     public static class RouteCrudManager
     {
+        private static readonly ILog log = LogManager.GetLogger(MethodBase.GetCurrentMethod()?.DeclaringType ?? typeof(RouteCrudManager));
+
         #region Методы работы с БД
 
         // Добавление нового маршрута в базу данных
         public static void Add(Route route)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка добавления маршрута: номер={route.RouteNumber}, вылет={route.DepartureAirport?.Name}, прилет={route.ArrivalAirport?.Name}");
+            try
             {
-                connection.Open();
-                string sql = @"INSERT INTO routes (route_number, flight_duration_hours, departure_airport_id, arrival_airport_id) 
-                               VALUES (@routeNumber, @duration, @depId, @arrId);";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@routeNumber", route.RouteNumber);
-                    cmd.Parameters.AddWithValue("@duration", route.FlightDurationHours);
-                    cmd.Parameters.AddWithValue("@depId", route.DepartureAirport.Id);
-                    cmd.Parameters.AddWithValue("@arrId", route.ArrivalAirport.Id);
+                    connection.Open();
+                    string sql = @"INSERT INTO routes (route_number, flight_duration_hours, departure_airport_id, arrival_airport_id) 
+                                   VALUES (@routeNumber, @duration, @depId, @arrId);";
 
-                    cmd.ExecuteNonQuery();
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@routeNumber", route.RouteNumber);
+                        cmd.Parameters.AddWithValue("@duration", route.FlightDurationHours);
+                        cmd.Parameters.AddWithValue("@depId", route.DepartureAirport?.Id ?? (object)DBNull.Value);
+                        cmd.Parameters.AddWithValue("@arrId", route.ArrivalAirport?.Id ?? (object)DBNull.Value);
+
+                        cmd.ExecuteNonQuery();
+                        if (cmd.LastInsertedId > 0)
+                        {
+                            route.Id = (int)cmd.LastInsertedId;
+                        }
+                    }
                 }
+                log.Info($"Добавлен новый маршрут: ID={route.Id}, Номер={route.RouteNumber}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при добавлении маршрута {route.RouteNumber} в БД", ex);
+                throw;
             }
         }
 
@@ -135,40 +153,64 @@ namespace AirplaneManager.Managers.Crud
         // Обновление данных существующего маршрута
         public static void Update(Route route)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка обновления маршрута ID={route.Id}");
+            try
             {
-                connection.Open();
-                string sql = @"UPDATE routes 
-                               SET route_number = @routeNumber, flight_duration_hours = @duration, 
-                                   departure_airport_id = @depId, arrival_airport_id = @arrId 
-                               WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", route.Id);
-                    cmd.Parameters.AddWithValue("@routeNumber", route.RouteNumber);
-                    cmd.Parameters.AddWithValue("@duration", route.FlightDurationHours);
-                    cmd.Parameters.AddWithValue("@depId", route.DepartureAirport.Id);
-                    cmd.Parameters.AddWithValue("@arrId", route.ArrivalAirport.Id);
+                    connection.Open();
+                    string sql = @"UPDATE routes 
+                                   SET route_number = @routeNumber, flight_duration_hours = @duration, 
+                                       departure_airport_id = @depId, arrival_airport_id = @arrId 
+                                   WHERE id = @id;";
 
-                    cmd.ExecuteNonQuery();
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@id", route.Id);
+                        cmd.Parameters.AddWithValue("@routeNumber", route.RouteNumber);
+                        cmd.Parameters.AddWithValue("@duration", route.FlightDurationHours);
+                        cmd.Parameters.AddWithValue("@depId", route.DepartureAirport?.Id ?? (object)DBNull.Value);
+                        cmd.Parameters.AddWithValue("@arrId", route.ArrivalAirport?.Id ?? (object)DBNull.Value);
+
+                        int rowsAffected = cmd.ExecuteNonQuery();
+                        if (rowsAffected == 0)
+                        {
+                            log.Warn($"Запись для обновления не найдена: маршрут ID={route.Id}");
+                        }
+                    }
                 }
+                log.Info($"Обновлены данные маршрута ID={route.Id} (Номер={route.RouteNumber})");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при обновлении маршрута ID={route.Id}", ex);
+                throw;
             }
         }
 
         // Удаление маршрута по ID
         public static void Delete(int routeId)
         {
-            using (var connection = DatabaseHelper.GetConnection())
+            log.Debug($"Попытка удаления маршрута ID={routeId}");
+            try
             {
-                connection.Open();
-                string sql = "DELETE FROM routes WHERE id = @id;";
-
-                using (var cmd = new MySqlCommand(sql, connection))
+                using (var connection = DatabaseHelper.GetConnection())
                 {
-                    cmd.Parameters.AddWithValue("@id", routeId);
-                    cmd.ExecuteNonQuery();
+                    connection.Open();
+                    string sql = "DELETE FROM routes WHERE id = @id;";
+
+                    using (var cmd = new MySqlCommand(sql, connection))
+                    {
+                        cmd.Parameters.AddWithValue("@id", routeId);
+                        cmd.ExecuteNonQuery();
+                    }
                 }
+                log.Info($"Удален маршрут с ID={routeId}");
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Ошибка при удалении маршрута ID={routeId}", ex);
+                throw;
             }
         }
 

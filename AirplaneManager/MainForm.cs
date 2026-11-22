@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -10,6 +12,9 @@ using AirplaneManager.Managers.Crud;
 using AirplaneManager.Reports;
 using AirplaneManager.UI;
 using AirplaneManager.XmlManager;
+using log4net;
+using log4net.Core;
+using log4net.Repository.Hierarchy;
 using MySql.Data.MySqlClient;
 
 namespace AirplaneManager
@@ -17,6 +22,8 @@ namespace AirplaneManager
     // Наследование от Form и вся логика работы
     public partial class MainForm : Form
     {
+        private static readonly ILog log = LogManager.GetLogger(typeof(MainForm));
+
         private Button? _currentActiveButton = null;
         private EntityType _currentEntity = EntityType.Route;
         private List<object> _currentDataList = new List<object>();
@@ -28,6 +35,73 @@ namespace AirplaneManager
         {
             this.DoubleBuffered = true;
             BuildUiElements();
+            log.Debug("Инициализация компонентов MainForm завершена");
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            log.Info("Открытие главной экранной формы MainForm");
+        }
+
+        // Метод, вызываемый кнопкой настроек из MainForm.Layout.cs
+        private void OpenSettingsDialog()
+        {
+            log.Info("Открытие окна настроек логирования");
+
+            var hierarchy = (Hierarchy)LogManager.GetRepository();
+
+            using (var settingsForm = new Form())
+            {
+                settingsForm.Text = "Настройки логирования";
+                settingsForm.Size = new Size(380, 200);
+                settingsForm.StartPosition = FormStartPosition.CenterParent;
+                settingsForm.FormBorderStyle = FormBorderStyle.FixedDialog;
+                settingsForm.MaximizeBox = false;
+                settingsForm.MinimizeBox = false;
+
+                var lblLevel = new Label { Text = "Уровень логирования:", Location = new Point(20, 25), AutoSize = true };
+                var cmbLevel = new ComboBox
+                {
+                    Location = new Point(170, 22),
+                    Width = 170,
+                    DropDownStyle = ComboBoxStyle.DropDownList
+                };
+                cmbLevel.Items.AddRange(new object[] { "DEBUG", "INFO", "WARN", "ERROR", "FATAL" });
+                cmbLevel.SelectedItem = hierarchy.Root.Level?.Name ?? "DEBUG";
+
+                var btnApply = new Button { Text = "Применить", Location = new Point(20, 75), Width = 140, Height = 32 };
+                var btnOpenLog = new Button { Text = "Открыть файл логов", Location = new Point(180, 75), Width = 160, Height = 32 };
+
+                btnApply.Click += (s, e) =>
+                {
+                    string selected = cmbLevel.SelectedItem?.ToString() ?? "DEBUG";
+                    hierarchy.Root.Level = hierarchy.LevelMap[selected];
+                    hierarchy.RaiseConfigurationChanged(EventArgs.Empty);
+
+                    log.Info($"Уровень логирования изменен пользователем на: {selected}");
+                    MessageBox.Show($"Уровень логирования изменен на {selected}", "Настройки", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                };
+
+                btnOpenLog.Click += (s, e) =>
+                {
+                    string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "myproject.log");
+                    log.Info($"Запрошено открытие файла логов: {logPath}");
+
+                    if (File.Exists(logPath))
+                    {
+                        Process.Start(new ProcessStartInfo(logPath) { UseShellExecute = true });
+                    }
+                    else
+                    {
+                        log.Warn($"Файл логов пока не создан по пути: {logPath}");
+                        MessageBox.Show("Файл логов еще не создан.", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                };
+
+                settingsForm.Controls.AddRange(new Control[] { lblLevel, cmbLevel, btnApply, btnOpenLog });
+                settingsForm.ShowDialog(this);
+            }
         }
 
         // Обработчик загрузки формы
@@ -81,6 +155,7 @@ namespace AirplaneManager
         // Обработка клика по кнопке бокового меню и выбор сущности
         private void OnSidebarButtonClick(Button clickedButton, EntityType entity)
         {
+            log.Info($"Выбран раздел: {entity} ({clickedButton.Text})");
             this.SuspendLayout();
 
             if (_currentActiveButton != null)
@@ -294,6 +369,7 @@ namespace AirplaneManager
         // Открытие формы добавления новой записи
         private void btnAdd_Click(object? sender, EventArgs e)
         {
+            log.Info($"Нажата кнопка добавления новой записи для сущности: {_currentEntity}");
             using (var form = new EntityEditForm(_currentEntity))
             {
                 if (form.ShowDialog(this) == DialogResult.OK)
@@ -308,6 +384,7 @@ namespace AirplaneManager
         {
             if (gridMain.SelectedRows.Count == 0) return;
             int id = Convert.ToInt32(gridMain.SelectedRows[0].Cells["Id"].Value);
+            log.Info($"Нажата кнопка обновления записи: ID={id}, сущность={_currentEntity}");
 
             using (var form = new EntityEditForm(_currentEntity, id))
             {
@@ -326,6 +403,7 @@ namespace AirplaneManager
 
             int id = Convert.ToInt32(gridMain.SelectedRows[0].Cells["Id"].Value);
             string entityName = _currentActiveButton?.Text ?? "запись";
+            log.Debug($"Попытка удаления записи: ID={id}, сущность={_currentEntity}");
 
             string confirmMessage = $"Вы уверены безвозвратно удалить «{entityName}» с id {id}?";
             DialogResult result = MessageBox.Show(confirmMessage, "Подтверждение удаления", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
@@ -345,6 +423,7 @@ namespace AirplaneManager
                         case EntityType.Flight: FlightCrudManager.Delete(id); break;
                     }
 
+                    log.Info($"Удалена запись ID={id} из сущности {_currentEntity}");
                     MessageBox.Show("Запись успешно удалена!", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadEntityData(_currentEntity);
                     ApplyColumnSorting();
@@ -352,6 +431,7 @@ namespace AirplaneManager
                 }
                 catch (MySqlException sqlEx) when (sqlEx.Number == 1451)
                 {
+                    log.Warn($"Ошибка внешнего ключа при удалении ID={id} из {_currentEntity}", sqlEx);
                     MessageBox.Show(
                         "Невозможно удалить эту запись, так как она используется в других таблицах!\n",
                         "Защита связей базы данных",
@@ -360,6 +440,7 @@ namespace AirplaneManager
                 }
                 catch (Exception ex)
                 {
+                    log.Error($"Ошибка при удалении ID={id} из {_currentEntity}", ex);
                     MessageBox.Show($"Ошибка при удалении: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
@@ -368,6 +449,7 @@ namespace AirplaneManager
         // Экспорт списка рейсов в файл XML
         private void btnExportXml_Click(object? sender, EventArgs e)
         {
+            log.Info("Нажата кнопка экспорта рейсов в XML");
             using (var sfd = new SaveFileDialog())
             {
                 sfd.Title = "Экспорт рейсов в XML";
@@ -398,6 +480,7 @@ namespace AirplaneManager
         // Импорт списка рейсов из файла XML в базу данных MySQL
         private void btnImportXml_Click(object? sender, EventArgs e)
         {
+            log.Info("Нажата кнопка импорта рейсов из XML");
             using (var ofd = new OpenFileDialog())
             {
                 ofd.Title = "Импорт рейсов из XML";
@@ -443,6 +526,7 @@ namespace AirplaneManager
         private void btnExportTablePdf_Click(object? sender, EventArgs e)
         {
             string entityTitle = _currentActiveButton?.Text ?? "Таблица";
+            log.Info($"Нажата кнопка экспорта в PDF для «{entityTitle}» ({_currentEntity})");
 
             // Если открыты рейсы — формируем полный сводный отчет Лабораторной работы № 7 (Шаблон 1)
             if (_currentEntity == EntityType.Flight)
@@ -557,6 +641,7 @@ namespace AirplaneManager
         private void btnExportTableHtml_Click(object? sender, EventArgs e)
         {
             string entityTitle = _currentActiveButton?.Text ?? "Таблица";
+            log.Info($"Нажата кнопка экспорта в HTML для «{entityTitle}» ({_currentEntity})");
 
             // Если открыты рейсы — формируем полный сводный HTML-отчет (Шаблон 2 по сложной сущности)
             if (_currentEntity == EntityType.Flight)
