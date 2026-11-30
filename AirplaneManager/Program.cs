@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
+using AirplaneManager.Multithreading;
 using AirplaneManager.Tests;
 using log4net;
 using log4net.Config;
@@ -37,9 +38,21 @@ namespace AirplaneManager
             log.Info("Запуск приложения AirplaneManager");
 
             // Переключатель режима работы:
-            // "test" — запуск модульных тестов в отдельном окне консоли
-            // ""     — запуск графического интерфейса
+            // "threads" — запуск многопоточного перемножения матриц
+            // "test"    — запуск модульных тестов в отдельном окне консоли
+            // ""        — запуск графического интерфейса
             string mode = "";
+
+            bool isThreadsMode = mode.Equals("threads", StringComparison.OrdinalIgnoreCase) ||
+                                 (args != null && args.Any(a => a.Equals("threads", StringComparison.OrdinalIgnoreCase)));
+
+            if (isThreadsMode)
+            {
+                log.Info("Запуск модуля многопоточного перемножения матриц");
+                int threadsResult = MultithreadingRunner.Run(matrixSize: 5, threadCount: 5);
+                log.Info($"Завершение модуля многопоточности с кодом: {threadsResult}");
+                return threadsResult;
+            }
 
             bool isTestMode = mode.Equals("test", StringComparison.OrdinalIgnoreCase) ||
                               (args != null && args.Any(a => a.Equals("test", StringComparison.OrdinalIgnoreCase)));
