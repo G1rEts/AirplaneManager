@@ -20,31 +20,57 @@ namespace AirplaneManager.Models
         public string FirstName
         {
             get => _firstName;
-            set
-            {
-                if (string.IsNullOrWhiteSpace(value))
-                    throw new ArgumentException("Имя не может быть пустым.");
-
-                if (!value.Trim().All(char.IsLetter))
-                    throw new ArgumentException("Имя может содержать только буквенные символы.");
-
-                _firstName = value.Trim();
-            }
+            set => _firstName = ValidateName(value, "Имя не может быть пустым.", "Имя");
         }
 
         public string LastName
         {
             get => _lastName;
-            set
+            set => _lastName = ValidateName(value, "Фамилия не может быть пустой.", "Фамилия");
+        }
+
+        // Проверка допустимости имени или фамилии: минимум 2 буквы кириллицы или латиницы
+        public static bool IsValidPersonName(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+
+            string trimmed = value.Trim();
+            if (trimmed.Length < 2)
+                return false;
+
+            foreach (char ch in trimmed)
             {
-                if (string.IsNullOrWhiteSpace(value))
-                    throw new ArgumentException("Фамилия не может быть пустой.");
-
-                if (!value.Trim().All(char.IsLetter))
-                    throw new ArgumentException("Фамилия может содержать только буквенные символы.");
-
-                _lastName = value.Trim();
+                if (!IsCyrillicOrLatinLetter(ch))
+                    return false;
             }
+
+            return true;
+        }
+
+        private static bool IsCyrillicOrLatinLetter(char ch) =>
+            (ch >= 'А' && ch <= 'Я') ||
+            (ch >= 'а' && ch <= 'я') ||
+            ch == 'Ё' || ch == 'ё' ||
+            (ch >= 'A' && ch <= 'Z') ||
+            (ch >= 'a' && ch <= 'z');
+
+        private static string ValidateName(string? value, string emptyMessage, string fieldTitle)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                throw new ArgumentException(emptyMessage);
+
+            string trimmed = value.Trim();
+            if (trimmed.Length < 2)
+                throw new ArgumentException($"{fieldTitle}: минимальная длина — 2 буквы.");
+
+            foreach (char ch in trimmed)
+            {
+                if (!IsCyrillicOrLatinLetter(ch))
+                    throw new ArgumentException($"{fieldTitle}: допускаются только буквы кириллицы или латиницы.");
+            }
+
+            return trimmed;
         }
 
         public int Age

@@ -173,7 +173,7 @@ namespace AirplaneManager.Reports
             sb.AppendLine("  </table>");
 
             sb.AppendLine("  <div class=\"footer\">");
-            sb.AppendLine($"    Информационная система AirplaneManager &bull; Лабораторная работа № 7 &bull; Всего записей: {flights.Count}");
+            sb.AppendLine($"    Информационная система AirplaneManager &bull; Всего записей: {flights.Count}");
             sb.AppendLine("  </div>");
             sb.AppendLine("</body>");
             sb.AppendLine("</html>");
@@ -287,7 +287,7 @@ namespace AirplaneManager.Reports
             sb.AppendLine("  </table>");
 
             sb.AppendLine("  <div class=\"footer\">");
-            sb.AppendLine($"    Информационная система AirplaneManager &bull; Лабораторная работа № 7 &bull; Всего строк: {rows.Count}");
+            sb.AppendLine($"    Информационная система AirplaneManager &bull; Всего строк: {rows.Count}");
             sb.AppendLine("  </div>");
             sb.AppendLine("</body>");
             sb.AppendLine("</html>");

@@ -124,7 +124,7 @@ namespace AirplaneManager.Reports
                         col.Item().PaddingTop(8).LineHorizontal(0.5f).LineColor("#999999");
                         col.Item().PaddingTop(3).Row(row =>
                         {
-                            row.RelativeItem(3).Text("Информационная система AirplaneManager • Лабораторная работа № 7").FontSize(8).FontColor("#777777");
+                            row.RelativeItem(3).Text("Информационная система AirplaneManager").FontSize(8).FontColor("#777777");
                             row.RelativeItem(1).AlignRight().Text(x =>
                             {
                                 x.Span("Страница ").FontSize(8).FontColor("#777777");
@@ -136,19 +136,6 @@ namespace AirplaneManager.Reports
                     });
                 });
             });
-        }
-
-        public static byte[] GenerateFlightsPdf(List<Flight> flights, string title = "ОТЧЕТ ПО РАСПИСАНИЮ РЕЙСОВ")
-        {
-            var doc = CreateFlightsDocument(flights, title);
-            return doc.GeneratePdf();
-        }
-
-        // Рендеринг страниц отчета по рейсам в PNG-изображения
-        public static IEnumerable<byte[]> GenerateFlightsPdfImages(List<Flight> flights, string title = "ОТЧЕТ ПО РАСПИСАНИЮ РЕЙСОВ")
-        {
-            var doc = CreateFlightsDocument(flights, title);
-            return doc.GenerateImages();
         }
 
         // Сохранение PDF-отчета по рейсам в файл
@@ -244,20 +231,6 @@ namespace AirplaneManager.Reports
                     });
                 });
             });
-        }
-
-        // Генерация байтового массива PDF-таблицы
-        public static byte[] GenerateGenericTablePdf(string tableName, IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows)
-        {
-            var doc = CreateTableDocument(tableName, headers, rows);
-            return doc.GeneratePdf();
-        }
-
-        // Рендеринг страниц таблицы базы данных в PNG-изображения
-        public static IEnumerable<byte[]> GenerateGenericTablePdfImages(string tableName, IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows)
-        {
-            var doc = CreateTableDocument(tableName, headers, rows);
-            return doc.GenerateImages();
         }
 
         // Сохранение PDF-отчета по таблице базы данных в файл

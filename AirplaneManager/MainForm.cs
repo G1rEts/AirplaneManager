@@ -379,6 +379,19 @@ namespace AirplaneManager
             }
         }
 
+        // Открытие формы просмотра выбранной записи без возможности редактирования
+        private void btnView_Click(object? sender, EventArgs e)
+        {
+            if (gridMain.SelectedRows.Count == 0) return;
+            int id = Convert.ToInt32(gridMain.SelectedRows[0].Cells["Id"].Value);
+            log.Info($"Нажата кнопка просмотра записи: ID={id}, сущность={_currentEntity}");
+
+            using (var form = new EntityEditForm(_currentEntity, id, isReadOnly: true))
+            {
+                form.ShowDialog(this);
+            }
+        }
+
         // Открытие формы редактирования выбранной записи
         private void btnUpdate_Click(object? sender, EventArgs e)
         {
@@ -528,7 +541,7 @@ namespace AirplaneManager
             string entityTitle = _currentActiveButton?.Text ?? "Таблица";
             log.Info($"Нажата кнопка экспорта в PDF для «{entityTitle}» ({_currentEntity})");
 
-            // Если открыты рейсы — формируем полный сводный отчет Лабораторной работы № 7 (Шаблон 1)
+            // Для рейсов формируется полный сводный PDF-отчет (Шаблон 1)
             if (_currentEntity == EntityType.Flight)
             {
                 var sourceChoice = MessageBox.Show(

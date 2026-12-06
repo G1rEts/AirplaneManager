@@ -30,7 +30,7 @@ namespace AirplaneManager.Models
             set
             {
                 if (value <= 0)
-                    throw new ArgumentOutOfRangeException(nameof(value), "Длительность полета должна быть меньше 0.");
+                    throw new ArgumentOutOfRangeException(nameof(value), "Длительность полета должна быть больше 0.");
                 _flightDurationHours = value;
             }
         }

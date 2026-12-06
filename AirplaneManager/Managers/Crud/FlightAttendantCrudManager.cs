@@ -262,27 +262,6 @@ namespace AirplaneManager.Managers.Crud
             }
         }
 
-        // Загрузка списка языков бортпроводника из базы данных
-        private static List<string> GetLanguagesForAttendant(int attendantId, MySqlConnection connection)
-        {
-            var languages = new List<string>();
-            string sql = "SELECT language FROM flight_attendant_languages WHERE flight_attendant_id = @id;";
-
-            using (var cmd = new MySqlCommand(sql, connection))
-            {
-                cmd.Parameters.AddWithValue("@id", attendantId);
-                using (var reader = cmd.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        languages.Add(reader.GetString("language"));
-                    }
-                }
-            }
-
-            return languages;
-        }
-
         #endregion
     }
 }

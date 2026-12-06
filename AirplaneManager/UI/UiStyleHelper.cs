@@ -56,8 +56,8 @@ namespace AirplaneManager.UI
             return btn;
         }
 
-        // Поиск картинок в папках Properties и View
-        public static Image? LoadImageFromViewFolder(string fileName)
+        // Поиск изображений в папке Properties
+        public static Image? LoadImageFromProperties(string fileName)
         {
             string? currentDir = Application.StartupPath;
             for (int i = 0; i < 5; i++)

@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 using AirplaneManager.Models;
-using AirplaneManager.XmlManager;
 using log4net;
 
 namespace AirplaneManager.Reports
@@ -48,53 +46,7 @@ namespace AirplaneManager.Reports
             }
         }
 
-        // Загрузка рейсов из XML-файла и экспорт в PDF
-        public static void ExportFlightsFromXmlToPdf(string xmlPath, string outputPath)
-        {
-            if (!File.Exists(xmlPath))
-            {
-                log.Error($"Файл XML не найден для экспорта в PDF: {xmlPath}");
-                throw new FileNotFoundException($"Файл XML не найден: {xmlPath}");
-            }
-
-            log.Info($"Запущена выгрузка рейсов из XML в PDF ({xmlPath} -> {outputPath})");
-            try
-            {
-                var flights = FlightXmlManager.ImportFlights(xmlPath);
-                PdfReportBuilder.GenerateFlightsPdfToFile(flights, outputPath, "ОТЧЕТ ПО РЕЙСАМ (ИСТОЧНИК: XML)");
-                log.Info($"Успешно создан PDF-отчет на основе XML: {outputPath}");
-            }
-            catch (Exception ex)
-            {
-                log.Error($"Ошибка при выгрузке рейсов из XML в PDF ({outputPath})", ex);
-                throw;
-            }
-        }
-
-        // Загрузка рейсов из XML-файла и экспорт в HTML
-        public static void ExportFlightsFromXmlToHtml(string xmlPath, string outputPath)
-        {
-            if (!File.Exists(xmlPath))
-            {
-                log.Error($"Файл XML не найден для экспорта в HTML: {xmlPath}");
-                throw new FileNotFoundException($"Файл XML не найден: {xmlPath}");
-            }
-
-            log.Info($"Запущена выгрузка рейсов из XML в HTML ({xmlPath} -> {outputPath})");
-            try
-            {
-                var flights = FlightXmlManager.ImportFlights(xmlPath);
-                HtmlReportBuilder.GenerateFlightsHtmlToFile(flights, outputPath, "Ведомость расписания рейсов (Источник: XML)");
-                log.Info($"Успешно создан HTML-отчет на основе XML: {outputPath}");
-            }
-            catch (Exception ex)
-            {
-                log.Error($"Ошибка при выгрузке рейсов из XML в HTML ({outputPath})", ex);
-                throw;
-            }
-        }
-
-        // Экспорт данных текущей таблицы DataGridView в PDF (Шаблон 2)
+        // Экспорт данных текущей таблицы DataGridView в PDF
         public static void ExportTableToPdf(string tableName, DataGridView grid, string outputPath)
         {
             log.Info($"Запущен экспорт таблицы «{tableName}» в PDF: {outputPath}");

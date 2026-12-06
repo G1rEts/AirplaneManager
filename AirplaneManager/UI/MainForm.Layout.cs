@@ -33,7 +33,7 @@ namespace AirplaneManager
         private Button btnExportXml = null!;
         private Button btnImportXml = null!;
 
-        // Кнопки формирования отчетов (Лабораторная работа № 7)
+        // Кнопки формирования отчетов
         private Button btnExportTablePdf = null!;
         private Button btnExportTableHtml = null!;
 
@@ -70,14 +70,14 @@ namespace AirplaneManager
             this.Load += MainForm_Load;
 
             // Фон формы
-            Image? bgImage = UiStyleHelper.LoadImageFromViewFolder("Background.png");
+            Image? bgImage = UiStyleHelper.LoadImageFromProperties("Background.png");
             if (bgImage != null)
             {
                 this.BackgroundImage = bgImage;
                 this.BackgroundImageLayout = ImageLayout.Stretch;
             }
 
-            Image? iconImage = UiStyleHelper.LoadImageFromViewFolder("Icon.png");
+            Image? iconImage = UiStyleHelper.LoadImageFromProperties("Icon.png");
 
             // 1. ЭКРАН ЗАСТАВКИ
             pnlSplash = new BufferedPanel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
@@ -356,12 +356,24 @@ namespace AirplaneManager
                 Visible = false
             };
 
+            var btnViewRow = new Button
+            {
+                Text = "Просмотреть",
+                Font = new Font("Arial", 10, FontStyle.Bold),
+                Size = new Size(135, 42),
+                Location = new Point(12, 11),
+                BackColor = Color.FromArgb(60, 150, 80),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnViewRow.Click += btnView_Click;
+
             var btnUpdateRow = new Button
             {
-                Text = "Обновить выбранное",
-                Font = new Font("Arial", 11, FontStyle.Bold),
-                Size = new Size(190, 42),
-                Location = new Point(15, 11),
+                Text = "Обновить",
+                Font = new Font("Arial", 10, FontStyle.Bold),
+                Size = new Size(125, 42),
+                Location = new Point(155, 11),
                 BackColor = Color.FromArgb(80, 140, 210),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -370,10 +382,10 @@ namespace AirplaneManager
 
             var btnDeleteRow = new Button
             {
-                Text = "Удалить выбранное",
-                Font = new Font("Arial", 11, FontStyle.Bold),
-                Size = new Size(190, 42),
-                Location = new Point(220, 11),
+                Text = "Удалить",
+                Font = new Font("Arial", 10, FontStyle.Bold),
+                Size = new Size(125, 42),
+                Location = new Point(288, 11),
                 BackColor = Color.FromArgb(220, 80, 80),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -382,10 +394,10 @@ namespace AirplaneManager
 
             btnExportTablePdf = new Button
             {
-                Text = "Экспорт таблицы в PDF",
-                Font = new Font("Arial", 11, FontStyle.Bold),
-                Size = new Size(210, 42),
-                Location = new Point(425, 11),
+                Text = "Экспорт в PDF",
+                Font = new Font("Arial", 10, FontStyle.Bold),
+                Size = new Size(140, 42),
+                Location = new Point(421, 11),
                 BackColor = Color.FromArgb(43, 108, 176),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -394,17 +406,17 @@ namespace AirplaneManager
 
             btnExportTableHtml = new Button
             {
-                Text = "Экспорт таблицы в HTML",
-                Font = new Font("Arial", 11, FontStyle.Bold),
-                Size = new Size(210, 42),
-                Location = new Point(650, 11),
+                Text = "Экспорт в HTML",
+                Font = new Font("Arial", 10, FontStyle.Bold),
+                Size = new Size(140, 42),
+                Location = new Point(569, 11),
                 BackColor = Color.FromArgb(49, 151, 149),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
             btnExportTableHtml.Click += btnExportTableHtml_Click;
 
-            pnlBottomActions.Controls.AddRange(new Control[] { btnUpdateRow, btnDeleteRow, btnExportTablePdf, btnExportTableHtml });
+            pnlBottomActions.Controls.AddRange(new Control[] { btnViewRow, btnUpdateRow, btnDeleteRow, btnExportTablePdf, btnExportTableHtml });
 
             gridMain = new DataGridView
             {
@@ -428,6 +440,14 @@ namespace AirplaneManager
                     {
                         OnCellClickedColumn(e.ColumnIndex);
                     }
+                }
+            };
+
+            gridMain.CellDoubleClick += (s, e) =>
+            {
+                if (e.RowIndex >= 0)
+                {
+                    btnView_Click(s, EventArgs.Empty);
                 }
             };
 
