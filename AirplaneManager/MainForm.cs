@@ -212,20 +212,10 @@ namespace AirplaneManager
             ApplyColumnSorting();
             UpdateSearchPlaceholder();
             gridMain.ClearSelection();
-            UpdateRowActionButtonsState();
 
             this.ResumeLayout();
 
             txtSearch.Visible = true;
-        }
-
-        // Включение кнопок действий над строкой только при наличии выделенной записи
-        private void UpdateRowActionButtonsState()
-        {
-            bool hasSelection = gridMain.SelectedRows.Count > 0;
-            if (btnViewRow != null) btnViewRow.Enabled = hasSelection;
-            if (btnUpdateRow != null) btnUpdateRow.Enabled = hasSelection;
-            if (btnDeleteRow != null) btnDeleteRow.Enabled = hasSelection;
         }
 
         // Загрузка списка сущностей из базы данных
@@ -316,7 +306,6 @@ namespace AirplaneManager
             if (_currentDataList.Count == 0)
             {
                 gridMain.DataSource = null;
-                UpdateRowActionButtonsState();
                 return;
             }
 
@@ -359,7 +348,6 @@ namespace AirplaneManager
 
             // Привязка результирующего списка к компоненту DataGridView
             gridMain.DataSource = sorted.ToList();
-            UpdateRowActionButtonsState();
 
             // Отображение стрелочного маркера направления сортировки в заголовке
             foreach (DataGridViewColumn col in gridMain.Columns)
@@ -458,7 +446,6 @@ namespace AirplaneManager
                     LoadEntityData(_currentEntity);
                     ApplyColumnSorting();
                     gridMain.ClearSelection();
-                    UpdateRowActionButtonsState();
                 }
                 catch (MySqlException sqlEx) when (sqlEx.Number == 1451)
                 {

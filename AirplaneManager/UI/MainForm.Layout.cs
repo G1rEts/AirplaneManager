@@ -358,26 +358,16 @@ namespace AirplaneManager
                 Visible = false
             };
 
-            var bottomButtonsFlow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-                Padding = new Padding(10, 11, 10, 10),
-                BackColor = Color.Transparent
-            };
+            btnAddRow = CreateBottomActionButton("Добавить", 12, 120, Color.FromArgb(46, 139, 87), btnAdd_Click);
+            btnViewRow = CreateBottomActionButton("Просмотреть", 140, 135, Color.FromArgb(60, 150, 80), btnView_Click);
+            btnUpdateRow = CreateBottomActionButton("Обновить", 283, 125, Color.FromArgb(80, 140, 210), btnUpdate_Click);
+            btnDeleteRow = CreateBottomActionButton("Удалить", 416, 125, Color.FromArgb(220, 80, 80), btnDelete_Click);
+            btnExportTablePdf = CreateBottomActionButton("Экспорт в PDF", 549, 145, Color.FromArgb(43, 108, 176), btnExportTablePdf_Click);
+            btnExportTableHtml = CreateBottomActionButton("Экспорт в HTML", 702, 145, Color.FromArgb(49, 151, 149), btnExportTableHtml_Click);
 
-            btnAddRow = CreateBottomActionButton("Добавить", 105, Color.FromArgb(46, 139, 87), btnAdd_Click);
-            btnViewRow = CreateBottomActionButton("Просмотреть", 118, Color.FromArgb(60, 150, 80), btnView_Click);
-            btnUpdateRow = CreateBottomActionButton("Обновить", 105, Color.FromArgb(80, 140, 210), btnUpdate_Click);
-            btnDeleteRow = CreateBottomActionButton("Удалить", 100, Color.FromArgb(220, 80, 80), btnDelete_Click);
-            btnExportTablePdf = CreateBottomActionButton("Экспорт PDF", 122, Color.FromArgb(43, 108, 176), btnExportTablePdf_Click);
-            btnExportTableHtml = CreateBottomActionButton("Экспорт HTML", 126, Color.FromArgb(49, 151, 149), btnExportTableHtml_Click);
-
-            bottomButtonsFlow.Controls.AddRange(new Control[] {
+            pnlBottomActions.Controls.AddRange(new Control[] {
                 btnAddRow, btnViewRow, btnUpdateRow, btnDeleteRow, btnExportTablePdf, btnExportTableHtml
             });
-            pnlBottomActions.Controls.Add(bottomButtonsFlow);
 
             gridMain = new DataGridView
             {
@@ -399,8 +389,6 @@ namespace AirplaneManager
                     OnCellClickedColumn(e.ColumnIndex);
                 }
             };
-
-            gridMain.SelectionChanged += (s, e) => UpdateRowActionButtonsState();
 
             gridMain.CellDoubleClick += (s, e) =>
             {
@@ -429,18 +417,19 @@ namespace AirplaneManager
         }
 
         // Создание стилизованной кнопки нижней панели таблицы
-        private static Button CreateBottomActionButton(string text, int width, Color backColor, EventHandler onClick)
+        private static Button CreateBottomActionButton(string text, int x, int width, Color backColor, EventHandler onClick)
         {
             var btn = new Button
             {
                 Text = text,
-                Font = new Font("Arial", 9.5f, FontStyle.Bold),
+                Font = new Font("Arial", 10, FontStyle.Bold),
+                Location = new Point(x, 11),
                 Size = new Size(width, 42),
-                Margin = new Padding(0, 0, 6, 0),
                 BackColor = backColor,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
+            UiStyleHelper.EnableDoubleBuffering(btn);
             btn.Click += onClick;
             return btn;
         }
