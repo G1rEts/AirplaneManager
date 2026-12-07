@@ -131,7 +131,7 @@ namespace AirplaneManager
                 ShowView(AppView.Success);
                 await Task.Delay(1500);
                 ShowView(AppView.Dashboard);
-                OnSidebarButtonClick(btnRoutes, EntityType.Route);
+                OnSidebarButtonClick(btnFlights, EntityType.Flight);
             }
             else
             {
@@ -156,7 +156,6 @@ namespace AirplaneManager
         private void OnSidebarButtonClick(Button clickedButton, EntityType entity)
         {
             log.Info($"Выбран раздел: {entity} ({clickedButton.Text})");
-            this.SuspendLayout();
 
             if (_currentActiveButton != null)
             {
@@ -170,15 +169,21 @@ namespace AirplaneManager
 
             _currentEntity = entity;
 
+            if (entity != EntityType.Flight)
+            {
+                OpenTableView(true);
+                return;
+            }
+
+            this.SuspendLayout();
+
             pnlEntityTableContainer.Visible = false;
             pnlBottomActions.Visible = false;
             btnBackHeader.Visible = false;
             pnlEntityChoice.Visible = true;
 
-            // Кнопки XML видны только на экране выбора для сущности "Рейсы"
-            bool isFlight = (entity == EntityType.Flight);
-            btnExportXml.Visible = isFlight;
-            btnImportXml.Visible = isFlight;
+            btnExportXml.Visible = true;
+            btnImportXml.Visible = true;
 
             this.ResumeLayout();
 
@@ -193,10 +198,11 @@ namespace AirplaneManager
             pnlEntityChoice.Visible = false;
             pnlBottomActions.Visible = true;
             pnlEntityTableContainer.Visible = true;
-            btnBackHeader.Visible = true;
+            btnBackHeader.Visible = (_currentEntity == EntityType.Flight);
 
             _currentSortColumn = "Id";
             _isSortAscending = true;
+            txtSearch.Text = "";
 
             if (reloadFromDb)
             {
@@ -206,11 +212,20 @@ namespace AirplaneManager
             ApplyColumnSorting();
             UpdateSearchPlaceholder();
             gridMain.ClearSelection();
+            UpdateRowActionButtonsState();
 
             this.ResumeLayout();
 
-            txtSearch.Text = "";
             txtSearch.Visible = true;
+        }
+
+        // Включение кнопок действий над строкой только при наличии выделенной записи
+        private void UpdateRowActionButtonsState()
+        {
+            bool hasSelection = gridMain.SelectedRows.Count > 0;
+            if (btnViewRow != null) btnViewRow.Enabled = hasSelection;
+            if (btnUpdateRow != null) btnUpdateRow.Enabled = hasSelection;
+            if (btnDeleteRow != null) btnDeleteRow.Enabled = hasSelection;
         }
 
         // Загрузка списка сущностей из базы данных
@@ -301,6 +316,7 @@ namespace AirplaneManager
             if (_currentDataList.Count == 0)
             {
                 gridMain.DataSource = null;
+                UpdateRowActionButtonsState();
                 return;
             }
 
@@ -343,6 +359,7 @@ namespace AirplaneManager
 
             // Привязка результирующего списка к компоненту DataGridView
             gridMain.DataSource = sorted.ToList();
+            UpdateRowActionButtonsState();
 
             // Отображение стрелочного маркера направления сортировки в заголовке
             foreach (DataGridViewColumn col in gridMain.Columns)
@@ -440,7 +457,8 @@ namespace AirplaneManager
                     MessageBox.Show("Запись успешно удалена!", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadEntityData(_currentEntity);
                     ApplyColumnSorting();
-                    pnlBottomActions.Visible = false;
+                    gridMain.ClearSelection();
+                    UpdateRowActionButtonsState();
                 }
                 catch (MySqlException sqlEx) when (sqlEx.Number == 1451)
                 {

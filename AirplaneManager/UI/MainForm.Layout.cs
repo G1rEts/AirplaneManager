@@ -33,13 +33,19 @@ namespace AirplaneManager
         private Button btnExportXml = null!;
         private Button btnImportXml = null!;
 
+        // Кнопки нижней панели таблицы
+        private Button btnAddRow = null!;
+        private Button btnViewRow = null!;
+        private Button btnUpdateRow = null!;
+        private Button btnDeleteRow = null!;
+
         // Кнопки формирования отчетов
         private Button btnExportTablePdf = null!;
         private Button btnExportTableHtml = null!;
 
         // Боковые кнопки
-        private Button btnRoutes = null!;
         private Button btnFlights = null!;
+        private Button btnRoutes = null!;
         private Button btnAirports = null!;
         private Button btnPilots = null!;
         private Button btnAirplanes = null!;
@@ -223,8 +229,8 @@ namespace AirplaneManager
             pnlSidebar.Controls.Add(picDashLogo);
 
             int btnY = 100;
-            btnRoutes = UiStyleHelper.CreateSidebarButton("Маршруты", btnY, (s, e) => OnSidebarButtonClick(btnRoutes, EntityType.Route));
-            btnFlights = UiStyleHelper.CreateSidebarButton("Рейсы", btnY += 48, (s, e) => OnSidebarButtonClick(btnFlights, EntityType.Flight));
+            btnFlights = UiStyleHelper.CreateSidebarButton("Рейсы", btnY, (s, e) => OnSidebarButtonClick(btnFlights, EntityType.Flight));
+            btnRoutes = UiStyleHelper.CreateSidebarButton("Маршруты", btnY += 65, (s, e) => OnSidebarButtonClick(btnRoutes, EntityType.Route));
             btnAirports = UiStyleHelper.CreateSidebarButton("Аэропорты", btnY += 48, (s, e) => OnSidebarButtonClick(btnAirports, EntityType.Airport));
             btnPilots = UiStyleHelper.CreateSidebarButton("Пилоты", btnY += 48, (s, e) => OnSidebarButtonClick(btnPilots, EntityType.Pilot));
             btnAirplanes = UiStyleHelper.CreateSidebarButton("Самолеты", btnY += 48, (s, e) => OnSidebarButtonClick(btnAirplanes, EntityType.Airplane));
@@ -233,7 +239,7 @@ namespace AirplaneManager
             btnSettings = UiStyleHelper.CreateSidebarButton("Настройки", btnY += 65, (s, e) => OpenSettingsDialog());
 
             pnlSidebar.Controls.AddRange(new Control[] {
-                btnRoutes, btnFlights, btnAirports, btnPilots, btnAirplanes, btnAttendants, btnPassengers, btnSettings
+                btnFlights, btnRoutes, btnAirports, btnPilots, btnAirplanes, btnAttendants, btnPassengers, btnSettings
             });
 
             var pnlHeader = new BufferedPanel
@@ -316,10 +322,6 @@ namespace AirplaneManager
                 BackColor = Color.Transparent
             };
 
-            var btnChoiceAdd = UiStyleHelper.CreateStyledButton("Добавить новую запись", new Size(420, 48));
-            btnChoiceAdd.Margin = new Padding(0, 0, 0, 8);
-            btnChoiceAdd.Click += btnAdd_Click;
-
             var btnChoiceView = UiStyleHelper.CreateStyledButton("Просмотреть таблицу", new Size(420, 48));
             btnChoiceView.Margin = new Padding(0, 0, 0, 8);
             btnChoiceView.Click += (s, e) => OpenTableView(true);
@@ -335,7 +337,7 @@ namespace AirplaneManager
             btnImportXml.Visible = false;
 
             choiceButtonsFlow.Controls.AddRange(new Control[] {
-                btnChoiceAdd, btnChoiceView, btnExportXml, btnImportXml
+                btnChoiceView, btnExportXml, btnImportXml
             });
             choiceCenterGrid.Controls.Add(choiceButtonsFlow, 1, 1);
             pnlEntityChoice.Controls.Add(choiceCenterGrid);
@@ -356,67 +358,26 @@ namespace AirplaneManager
                 Visible = false
             };
 
-            var btnViewRow = new Button
+            var bottomButtonsFlow = new FlowLayoutPanel
             {
-                Text = "Просмотреть",
-                Font = new Font("Arial", 10, FontStyle.Bold),
-                Size = new Size(135, 42),
-                Location = new Point(12, 11),
-                BackColor = Color.FromArgb(60, 150, 80),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
+                Dock = DockStyle.Fill,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Padding = new Padding(10, 11, 10, 10),
+                BackColor = Color.Transparent
             };
-            btnViewRow.Click += btnView_Click;
 
-            var btnUpdateRow = new Button
-            {
-                Text = "Обновить",
-                Font = new Font("Arial", 10, FontStyle.Bold),
-                Size = new Size(125, 42),
-                Location = new Point(155, 11),
-                BackColor = Color.FromArgb(80, 140, 210),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            btnUpdateRow.Click += btnUpdate_Click;
+            btnAddRow = CreateBottomActionButton("Добавить", 105, Color.FromArgb(46, 139, 87), btnAdd_Click);
+            btnViewRow = CreateBottomActionButton("Просмотреть", 118, Color.FromArgb(60, 150, 80), btnView_Click);
+            btnUpdateRow = CreateBottomActionButton("Обновить", 105, Color.FromArgb(80, 140, 210), btnUpdate_Click);
+            btnDeleteRow = CreateBottomActionButton("Удалить", 100, Color.FromArgb(220, 80, 80), btnDelete_Click);
+            btnExportTablePdf = CreateBottomActionButton("Экспорт PDF", 122, Color.FromArgb(43, 108, 176), btnExportTablePdf_Click);
+            btnExportTableHtml = CreateBottomActionButton("Экспорт HTML", 126, Color.FromArgb(49, 151, 149), btnExportTableHtml_Click);
 
-            var btnDeleteRow = new Button
-            {
-                Text = "Удалить",
-                Font = new Font("Arial", 10, FontStyle.Bold),
-                Size = new Size(125, 42),
-                Location = new Point(288, 11),
-                BackColor = Color.FromArgb(220, 80, 80),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            btnDeleteRow.Click += btnDelete_Click;
-
-            btnExportTablePdf = new Button
-            {
-                Text = "Экспорт в PDF",
-                Font = new Font("Arial", 10, FontStyle.Bold),
-                Size = new Size(140, 42),
-                Location = new Point(421, 11),
-                BackColor = Color.FromArgb(43, 108, 176),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            btnExportTablePdf.Click += btnExportTablePdf_Click;
-
-            btnExportTableHtml = new Button
-            {
-                Text = "Экспорт в HTML",
-                Font = new Font("Arial", 10, FontStyle.Bold),
-                Size = new Size(140, 42),
-                Location = new Point(569, 11),
-                BackColor = Color.FromArgb(49, 151, 149),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat
-            };
-            btnExportTableHtml.Click += btnExportTableHtml_Click;
-
-            pnlBottomActions.Controls.AddRange(new Control[] { btnViewRow, btnUpdateRow, btnDeleteRow, btnExportTablePdf, btnExportTableHtml });
+            bottomButtonsFlow.Controls.AddRange(new Control[] {
+                btnAddRow, btnViewRow, btnUpdateRow, btnDeleteRow, btnExportTablePdf, btnExportTableHtml
+            });
+            pnlBottomActions.Controls.Add(bottomButtonsFlow);
 
             gridMain = new DataGridView
             {
@@ -433,15 +394,13 @@ namespace AirplaneManager
 
             gridMain.CellClick += (s, e) =>
             {
-                if (e.RowIndex >= 0)
+                if (e.RowIndex >= 0 && e.ColumnIndex >= 0)
                 {
-                    pnlBottomActions.Visible = true;
-                    if (e.ColumnIndex >= 0)
-                    {
-                        OnCellClickedColumn(e.ColumnIndex);
-                    }
+                    OnCellClickedColumn(e.ColumnIndex);
                 }
             };
+
+            gridMain.SelectionChanged += (s, e) => UpdateRowActionButtonsState();
 
             gridMain.CellDoubleClick += (s, e) =>
             {
@@ -467,6 +426,23 @@ namespace AirplaneManager
             this.Controls.AddRange(new Control[] { pnlSplash, pnlDbError, pnlSuccess, pnlDashboard });
 
             this.ResumeLayout(false);
+        }
+
+        // Создание стилизованной кнопки нижней панели таблицы
+        private static Button CreateBottomActionButton(string text, int width, Color backColor, EventHandler onClick)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Font = new Font("Arial", 9.5f, FontStyle.Bold),
+                Size = new Size(width, 42),
+                Margin = new Padding(0, 0, 6, 0),
+                BackColor = backColor,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btn.Click += onClick;
+            return btn;
         }
     }
 }
