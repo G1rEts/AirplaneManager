@@ -632,15 +632,43 @@ namespace AirplaneManager.UI
         // Поиск и выбор элемента выпадающего списка по первичному ключу ID
         private void SelectComboById(ComboBox cmb, int id)
         {
+            if (cmb.Items.Count == 0 && cmb.DataSource != null)
+            {
+                cmb.BindingContext = new BindingContext();
+            }
+
+            void ApplySelection(object? sender, EventArgs e)
+            {
+                int index = FindComboIndexById(cmb, id);
+                if (index >= 0)
+                {
+                    cmb.SelectedIndex = index;
+                }
+            }
+
+            ApplySelection(null, EventArgs.Empty);
+
+            // Гарантируем сохранение выбора после создания дескриптора окна и привязки данных
+            void OnFormLoaded(object? sender, EventArgs e)
+            {
+                this.Load -= OnFormLoaded;
+                ApplySelection(sender, e);
+            }
+
+            this.Load += OnFormLoaded;
+        }
+
+        private static int FindComboIndexById(ComboBox cmb, int id)
+        {
             for (int i = 0; i < cmb.Items.Count; i++)
             {
                 var prop = cmb.Items[i]?.GetType().GetProperty("Id");
                 if (prop != null && Convert.ToInt32(prop.GetValue(cmb.Items[i])) == id)
                 {
-                    cmb.SelectedIndex = i;
-                    break;
+                    return i;
                 }
             }
+            return -1;
         }
 
         // Сохранение изменений в базу данных с валидацией бизнес-правил
