@@ -32,6 +32,7 @@ namespace AirplaneManager.UI
         private TextBox _txt2 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
         private TextBox _txt3 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
         private TextBox _txt4 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
+        private TextBox _txtAge = new TextBox { Width = 250, Font = new Font("Arial", 11) };
         private NumericUpDown _num1 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Maximum = 1000000 };
         private NumericUpDown _num2 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Maximum = 1000000 };
         private NumericUpDown _num3 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Minimum = 1, Maximum = 2 };
@@ -40,12 +41,17 @@ namespace AirplaneManager.UI
         private ComboBox _cmb2 = new ComboBox { Width = 250, Font = new Font("Arial", 11), DropDownStyle = ComboBoxStyle.DropDownList };
 
         private CheckBox _chkAssignPlane = new CheckBox { Text = "Назначить самолет на рейс", AutoSize = true, Font = new Font("Arial", 10, FontStyle.Bold), Checked = true };
-        private DateTimePicker _dtpFlight = new DateTimePicker { Width = 250, Font = new Font("Arial", 11), Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm" };
+        private TextBox _txtFlightDate = new TextBox { BorderStyle = BorderStyle.None, Font = new Font("Arial", 11), MaxLength = 10 };
+        private TextBox _txtFlightTime = new TextBox { BorderStyle = BorderStyle.None, Font = new Font("Arial", 11), MaxLength = 5 };
+        private Button _btnPickDate = null!;
+        private Button _btnPickTime = null!;
+        private Panel _pnlFlightDateTime = null!;
 
         // Идентификаторы выбранного персонала и пассажиров для рейса
         private List<int> _selectedPilotIds = new List<int>();
         private List<int> _selectedAttendantIds = new List<int>();
         private List<int> _selectedPassengerIds = new List<int>();
+        private HashSet<string> _existingRouteNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Кнопки открытия модальных окон выбора
         private Button _btnSelectPilots = null!;
@@ -138,8 +144,8 @@ namespace AirplaneManager.UI
                 case EntityType.Pilot:
                     AddRow("Имя:", _txt1);
                     AddRow("Фамилия:", _txt2);
-                    _num1.Minimum = 18; _num1.Maximum = 90; _num1.Value = 30;
-                    AddRow("Возраст:", _num1);
+                    _txtAge.Text = "30";
+                    AddRow("Возраст:", _txtAge);
                     AddRow("Паспорт:", _txt3);
                     _num2.Minimum = 0; _num2.Value = 500;
                     AddRow("Налет часов:", _num2);
@@ -151,8 +157,8 @@ namespace AirplaneManager.UI
                 case EntityType.FlightAttendant:
                     AddRow("Имя:", _txt1);
                     AddRow("Фамилия:", _txt2);
-                    _num1.Minimum = 18; _num1.Maximum = 70; _num1.Value = 23;
-                    AddRow("Возраст:", _num1);
+                    _txtAge.Text = "23";
+                    AddRow("Возраст:", _txtAge);
                     AddRow("Паспорт:", _txt3);
                     _num2.Minimum = 0; _num2.Value = 2;
                     AddRow("Стаж работы (лет):", _num2);
@@ -168,10 +174,19 @@ namespace AirplaneManager.UI
                     _cmb2.DataSource = airports2;
                     AddRow("Аэропорт вылета:", _cmb1);
                     AddRow("Аэропорт прилета:", _cmb2);
+                    if (!_isReadOnly)
+                    {
+                        _existingRouteNumbers = RouteCrudManager.GetAll()
+                            .Where(r => !_editId.HasValue || r.Id != _editId.Value)
+                            .Select(r => r.RouteNumber.Trim())
+                            .Where(n => !string.IsNullOrEmpty(n))
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    }
                     break;
 
                 case EntityType.Flight:
-                    AddRow("Дата и время вылета:", _dtpFlight);
+                    _pnlFlightDateTime = BuildFlightDateTimePicker(DateTime.Now);
+                    AddRow("Дата и время вылета:", _pnlFlightDateTime);
                     _cmb1.DataSource = RouteCrudManager.GetAll();
                     AddRow("Маршрут:", _cmb1);
 
@@ -384,6 +399,24 @@ namespace AirplaneManager.UI
             };
             _txt3.TextChanged += (s, e) => ValidateFormInputs();
             _txt4.TextChanged += (s, e) => ValidateFormInputs();
+            _txtAge.TextChanged += (s, e) => ValidateFormInputs();
+            _txtFlightDate.TextChanged += (s, e) => ValidateFormInputs();
+            _txtFlightTime.TextChanged += (s, e) => ValidateFormInputs();
+
+            _txtFlightTime.KeyPress += (s, e) =>
+            {
+                if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar) && e.KeyChar != ':')
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                if (_txtFlightTime.Text.Length == 2 && !_txtFlightTime.Text.Contains(':') && char.IsDigit(e.KeyChar))
+                {
+                    _txtFlightTime.Text += ":";
+                    _txtFlightTime.SelectionStart = _txtFlightTime.Text.Length;
+                }
+            };
 
             // Реактивная проверка совпадения аэропортов при выборе из списка
             _cmb1.SelectedIndexChanged += (s, e) => ValidateFormInputs();
@@ -436,27 +469,37 @@ namespace AirplaneManager.UI
                     break;
 
                 case EntityType.Passenger:
+                    error = ValidatePersonInputs(requireLicense: false, validateAgeText: false);
+                    break;
+
                 case EntityType.FlightAttendant:
-                    error = ValidatePersonInputs(requireLicense: false);
+                    error = ValidatePersonInputs(requireLicense: false, validateAgeText: true, maxAge: 70);
                     break;
 
                 case EntityType.Pilot:
-                    error = ValidatePersonInputs(requireLicense: true);
+                    error = ValidatePersonInputs(requireLicense: true, validateAgeText: true, maxAge: 90);
                     break;
 
                 case EntityType.Route:
-                    if (string.IsNullOrWhiteSpace(_txt1.Text))
+                    string routeNumber = _txt1.Text.Trim();
+                    if (string.IsNullOrWhiteSpace(routeNumber))
                         error = "Введите номер маршрута";
+                    else if (_existingRouteNumbers.Contains(routeNumber))
+                        error = "Такой номер маршрута уже существует";
                     else if (!double.TryParse(_txt2.Text.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double d) || d <= 0)
                         error = "Введите корректную длительность полета (> 0)";
-                    else if (_cmb1.SelectedIndex < 0 && _cmb1.SelectedItem == null)
+                    else if (_cmb1.SelectedItem is not Airport depAirport)
                         error = "Выберите аэропорт вылета!";
-                    else if (_cmb2.SelectedIndex < 0 && _cmb2.SelectedItem == null)
+                    else if (_cmb2.SelectedItem is not Airport arrAirport)
                         error = "Выберите аэропорт прилета!";
+                    else if (depAirport.Id == arrAirport.Id || string.Equals(depAirport.Code, arrAirport.Code, StringComparison.OrdinalIgnoreCase))
+                        error = "Аэропорт вылета и аэропорт прилета не могут совпадать";
                     break;
 
                 case EntityType.Flight:
-                    if (_cmb1.SelectedIndex < 0 && _cmb1.SelectedItem == null)
+                    if (!TryParseFlightDateTime(out _))
+                        error = "Введите корректную дату (ГГГГ-ММ-ДД) и время (ЧЧ:ММ)";
+                    else if (_cmb1.SelectedIndex < 0 && _cmb1.SelectedItem == null)
                         error = "Выберите маршрут";
                     break;
             }
@@ -478,7 +521,7 @@ namespace AirplaneManager.UI
         }
 
         // Проверка общих полей для сущностей, наследуемых от Person
-        private string ValidatePersonInputs(bool requireLicense)
+        private string ValidatePersonInputs(bool requireLicense, bool validateAgeText, int maxAge = 120)
         {
             string firstName = _txt1.Text.Trim();
             string lastName = _txt2.Text.Trim();
@@ -491,6 +534,9 @@ namespace AirplaneManager.UI
 
             if (!Person.IsValidPersonName(firstName) || !Person.IsValidPersonName(lastName))
                 return "Имя и фамилия могут содержать только буквы кириллицы или латиницы!";
+
+            if (validateAgeText && (!int.TryParse(_txtAge.Text.Trim(), out int age) || age < 18 || age > maxAge))
+                return "Неверный возраст";
 
             if (string.IsNullOrWhiteSpace(_txt3.Text) || _txt3.Text.Trim().Length != 11)
                 return "Введите паспорт в формате: XXXX XXXXXX";
@@ -528,11 +574,11 @@ namespace AirplaneManager.UI
                     break;
                 case EntityType.Pilot:
                     var pi = PilotCrudManager.GetById(id);
-                    if (pi != null) { _txt1.Text = pi.FirstName; _txt2.Text = pi.LastName; _num1.Value = pi.Age; _txt3.Text = pi.Passport; _num2.Value = pi.FlightHours; _txt4.Text = pi.LicenseNumber.ToString(); _num3.Value = pi.Rang; }
+                    if (pi != null) { _txt1.Text = pi.FirstName; _txt2.Text = pi.LastName; _txtAge.Text = pi.Age.ToString(); _txt3.Text = pi.Passport; _num2.Value = pi.FlightHours; _txt4.Text = pi.LicenseNumber.ToString(); _num3.Value = pi.Rang; }
                     break;
                 case EntityType.FlightAttendant:
                     var fa = FlightAttendantCrudManager.GetById(id);
-                    if (fa != null) { _txt1.Text = fa.FirstName; _txt2.Text = fa.LastName; _num1.Value = fa.Age; _txt3.Text = fa.Passport; _num2.Value = fa.Service; _txt4.Text = string.Join(", ", fa.Languages); }
+                    if (fa != null) { _txt1.Text = fa.FirstName; _txt2.Text = fa.LastName; _txtAge.Text = fa.Age.ToString(); _txt3.Text = fa.Passport; _num2.Value = fa.Service; _txt4.Text = string.Join(", ", fa.Languages); }
                     break;
                 case EntityType.Route:
                     var rt = RouteCrudManager.GetById(id);
@@ -549,7 +595,7 @@ namespace AirplaneManager.UI
                     var fl = FlightCrudManager.GetById(id);
                     if (fl != null)
                     {
-                        _dtpFlight.Value = fl.FlightDate;
+                        SetFlightDateTime(fl.FlightDate);
                         SelectComboById(_cmb1, fl.Route.Id);
                         if (_isReadOnly)
                         {
@@ -641,11 +687,12 @@ namespace AirplaneManager.UI
                         break;
 
                     case EntityType.Pilot:
-                        // Парсинг 6-значного номера летной лицензии
+                        // Парсинг возраста и 6-значного номера летной лицензии
+                        int pilotAge = int.Parse(_txtAge.Text.Trim());
                         int lic = int.Parse(_txt4.Text.Trim());
                         var pilot = _editId.HasValue
-                            ? new Pilot(id, _txt1.Text.Trim(), _txt2.Text.Trim(), (int)_num1.Value, _txt3.Text.Trim(), (int)_num2.Value, lic, (int)_num3.Value)
-                            : new Pilot(_txt1.Text.Trim(), _txt2.Text.Trim(), (int)_num1.Value, _txt3.Text.Trim(), (int)_num2.Value, lic, (int)_num3.Value);
+                            ? new Pilot(id, _txt1.Text.Trim(), _txt2.Text.Trim(), pilotAge, _txt3.Text.Trim(), (int)_num2.Value, lic, (int)_num3.Value)
+                            : new Pilot(_txt1.Text.Trim(), _txt2.Text.Trim(), pilotAge, _txt3.Text.Trim(), (int)_num2.Value, lic, (int)_num3.Value);
 
                         // Сохранение пилота в таблице pilots
                         if (_editId.HasValue) PilotCrudManager.Update(pilot);
@@ -653,11 +700,12 @@ namespace AirplaneManager.UI
                         break;
 
                     case EntityType.FlightAttendant:
-                        // Разделение строки языков по запятым в список
+                        // Парсинг возраста и разделение строки языков по запятым в список
+                        int attendantAge = int.Parse(_txtAge.Text.Trim());
                         var langs = _txt4.Text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
                         var att = _editId.HasValue
-                            ? new FlightAttendant(id, _txt1.Text.Trim(), _txt2.Text.Trim(), (int)_num1.Value, _txt3.Text.Trim(), (int)_num2.Value, langs)
-                            : new FlightAttendant(_txt1.Text.Trim(), _txt2.Text.Trim(), (int)_num1.Value, _txt3.Text.Trim(), (int)_num2.Value, langs);
+                            ? new FlightAttendant(id, _txt1.Text.Trim(), _txt2.Text.Trim(), attendantAge, _txt3.Text.Trim(), (int)_num2.Value, langs)
+                            : new FlightAttendant(_txt1.Text.Trim(), _txt2.Text.Trim(), attendantAge, _txt3.Text.Trim(), (int)_num2.Value, langs);
 
                         // Сохранение бортпроводника в таблице flight_attendants
                         if (_editId.HasValue) FlightAttendantCrudManager.Update(att);
@@ -703,9 +751,10 @@ namespace AirplaneManager.UI
                             throw new FlightCapacityExceededException(pln.Capacity, passList.Count);
                         }
 
+                        DateTime flightDate = TryParseFlightDateTime(out var parsedDt) ? parsedDt : DateTime.Now;
                         var flight = _editId.HasValue
-                            ? new Flight(id, _dtpFlight.Value, rt, pln, passList)
-                            : new Flight(_dtpFlight.Value, rt, pln, passList);
+                            ? new Flight(id, flightDate, rt, pln, passList)
+                            : new Flight(flightDate, rt, pln, passList);
 
                         // Сохранение рейса и связывание внешних ключей экипажа в связующих таблицах
                         if (_editId.HasValue) FlightCrudManager.Update(flight, _selectedPilotIds, _selectedAttendantIds);
@@ -757,7 +806,7 @@ namespace AirplaneManager.UI
         // Блокировка всех полей ввода при открытии формы в режиме просмотра
         private void ApplyReadOnlyState()
         {
-            foreach (var txt in new[] { _txt1, _txt2, _txt3, _txt4 })
+            foreach (var txt in new[] { _txt1, _txt2, _txt3, _txt4, _txtAge, _txtFlightDate, _txtFlightTime })
             {
                 txt.ReadOnly = true;
                 txt.BackColor = Color.White;
@@ -773,7 +822,269 @@ namespace AirplaneManager.UI
             _cmb1.Enabled = false;
             _cmb2.Enabled = false;
             _chkAssignPlane.Enabled = false;
-            _dtpFlight.Enabled = false;
+            if (_btnPickDate != null) _btnPickDate.Enabled = false;
+            if (_btnPickTime != null) _btnPickTime.Enabled = false;
+        }
+
+        // Создание составного поля выбора даты и времени вылета с плоской рамкой
+        private Panel BuildFlightDateTimePicker(DateTime initialValue)
+        {
+            var container = new Panel { Width = 250, Height = 30, BackColor = Color.Transparent };
+
+            var dateBox = CreatePickerBox(0, 144, _txtFlightDate, DrawCalendarIcon, OnPickDateClick, out _btnPickDate);
+            var timeBox = CreatePickerBox(152, 98, _txtFlightTime, DrawClockIcon, OnPickTimeClick, out _btnPickTime);
+
+            container.Controls.Add(dateBox);
+            container.Controls.Add(timeBox);
+
+            SetFlightDateTime(initialValue);
+            return container;
+        }
+
+        // Создание обрамленного поля с текстовым вводом и кнопкой выпадающего пикера
+        private Panel CreatePickerBox(int x, int width, TextBox input, PaintEventHandler iconPainter, EventHandler onButtonClick, out Button pickerButton)
+        {
+            var box = new Panel
+            {
+                Location = new Point(x, 0),
+                Size = new Size(width, 30),
+                BackColor = Color.White
+            };
+            box.Paint += (s, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(180, 180, 180));
+                e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1);
+            };
+
+            var btn = new Button
+            {
+                Dock = DockStyle.Right,
+                Width = 28,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(245, 246, 248),
+                Cursor = Cursors.Hand,
+                TabStop = false
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(230, 236, 244);
+            btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(212, 224, 238);
+            btn.Paint += iconPainter;
+            btn.Click += onButtonClick;
+
+            input.Location = new Point(8, 6);
+            input.Width = width - 38;
+            input.BackColor = Color.White;
+
+            box.Controls.Add(input);
+            box.Controls.Add(btn);
+            pickerButton = btn;
+            return box;
+        }
+
+        private void SetFlightDateTime(DateTime value)
+        {
+            _txtFlightDate.Text = value.ToString("yyyy-MM-dd");
+            _txtFlightTime.Text = value.ToString("HH:mm");
+        }
+
+        private bool TryParseFlightDateTime(out DateTime result)
+        {
+            result = DateTime.Now;
+            if (!DateTime.TryParseExact(_txtFlightDate.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datePart))
+                return false;
+
+            if (!TimeSpan.TryParseExact(_txtFlightTime.Text.Trim(), new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out var timePart))
+                return false;
+
+            result = datePart.Date.Add(timePart);
+            return true;
+        }
+
+        // Открытие выпадающего календаря без обрезаемой подписи и яркой системной рамки
+        private void OnPickDateClick(object? sender, EventArgs e)
+        {
+            var dropDown = new ToolStripDropDown { Padding = new Padding(4), BackColor = Color.White };
+
+            var currentDate = DateTime.TryParseExact(_txtFlightDate.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                ? d : DateTime.Today;
+
+            var calendar = new MonthCalendar
+            {
+                MaxSelectionCount = 1,
+                ShowToday = false,
+                ShowTodayCircle = true,
+                Font = new Font("Segoe UI", 9.5F),
+                SelectionStart = currentDate,
+                Location = new Point(0, 0)
+            };
+            calendar.CreateControl();
+            Size monthSize = calendar.SingleMonthSize;
+
+            var btnToday = new Button
+            {
+                Text = $"Сегодня ({DateTime.Today:dd.MM.yyyy})",
+                Dock = DockStyle.Bottom,
+                Height = 28,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                BackColor = Color.FromArgb(240, 244, 249),
+                ForeColor = Color.FromArgb(40, 65, 100),
+                Cursor = Cursors.Hand
+            };
+            btnToday.FlatAppearance.BorderSize = 0;
+
+            var panel = new Panel
+            {
+                Size = new Size(monthSize.Width, monthSize.Height + btnToday.Height + 4),
+                BackColor = Color.White
+            };
+            panel.Controls.Add(calendar);
+            panel.Controls.Add(btnToday);
+
+            calendar.DateSelected += (s, args) =>
+            {
+                _txtFlightDate.Text = args.Start.ToString("yyyy-MM-dd");
+                dropDown.Close();
+            };
+            btnToday.Click += (s, args) =>
+            {
+                _txtFlightDate.Text = DateTime.Today.ToString("yyyy-MM-dd");
+                dropDown.Close();
+            };
+
+            dropDown.Items.Add(new ToolStripControlHost(panel) { Margin = Padding.Empty, Padding = Padding.Empty });
+            dropDown.Show(_btnPickDate.Parent!, new Point(0, _btnPickDate.Parent!.Height + 2));
+        }
+
+        // Открытие выпадающей панели выбора часов и минут
+        private void OnPickTimeClick(object? sender, EventArgs e)
+        {
+            var dropDown = new ToolStripDropDown { Padding = new Padding(6), BackColor = Color.White };
+
+            TimeSpan.TryParseExact(_txtFlightTime.Text.Trim(), new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out var currentTime);
+            int selHour = currentTime.Hours;
+            int selMinute = currentTime.Minutes;
+
+            var hostPanel = new Panel { Size = new Size(164, 232), BackColor = Color.White };
+
+            var lblHeader = new Label
+            {
+                Text = "Часы        Минуты",
+                Dock = DockStyle.Top,
+                Height = 24,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(60, 60, 65),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+
+            var lstHours = CreateTimeColumnList(24, selHour);
+            lstHours.Location = new Point(4, 28);
+
+            var lstMinutes = CreateTimeColumnList(60, selMinute);
+            lstMinutes.Location = new Point(84, 28);
+
+            void UpdateTimeFromLists()
+            {
+                int h = lstHours.SelectedIndex >= 0 ? lstHours.SelectedIndex : 0;
+                int m = lstMinutes.SelectedIndex >= 0 ? lstMinutes.SelectedIndex : 0;
+                _txtFlightTime.Text = $"{h:00}:{m:00}";
+            }
+
+            lstHours.SelectedIndexChanged += (s, args) => UpdateTimeFromLists();
+            lstMinutes.SelectedIndexChanged += (s, args) => UpdateTimeFromLists();
+            lstMinutes.DoubleClick += (s, args) => dropDown.Close();
+
+            var pnlFooter = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 32,
+                FlowDirection = FlowDirection.RightToLeft,
+                Padding = new Padding(2, 2, 2, 0)
+            };
+
+            var btnOk = CreatePopupFooterButton("ОК", Color.FromArgb(60, 150, 80), Color.White, 54);
+            btnOk.Click += (s, args) => dropDown.Close();
+
+            var btnNow = CreatePopupFooterButton("Сейчас", Color.FromArgb(238, 242, 247), Color.FromArgb(40, 65, 100), 74);
+            btnNow.Click += (s, args) =>
+            {
+                var now = DateTime.Now;
+                lstHours.SelectedIndex = now.Hour;
+                lstMinutes.SelectedIndex = now.Minute;
+                UpdateTimeFromLists();
+                dropDown.Close();
+            };
+
+            pnlFooter.Controls.AddRange(new Control[] { btnOk, btnNow });
+            hostPanel.Controls.AddRange(new Control[] { lstHours, lstMinutes, lblHeader, pnlFooter });
+
+            dropDown.Items.Add(new ToolStripControlHost(hostPanel) { Margin = Padding.Empty, Padding = Padding.Empty });
+            var parentBox = _btnPickTime.Parent!;
+            dropDown.Show(parentBox, new Point(parentBox.Width - dropDown.PreferredSize.Width, parentBox.Height + 2));
+        }
+
+        private static ListBox CreateTimeColumnList(int count, int selectedIndex)
+        {
+            var list = new ListBox
+            {
+                Size = new Size(74, 166),
+                Font = new Font("Segoe UI", 10F),
+                BorderStyle = BorderStyle.FixedSingle,
+                DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = 24
+            };
+            for (int i = 0; i < count; i++) list.Items.Add($"{i:00}");
+            list.DrawItem += (s, e) =>
+            {
+                if (e.Index < 0) return;
+                bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+                using var bg = new SolidBrush(selected ? Color.FromArgb(224, 235, 248) : Color.White);
+                e.Graphics.FillRectangle(bg, e.Bounds);
+
+                string text = list.Items[e.Index]?.ToString() ?? "";
+                using var fg = new SolidBrush(selected ? Color.FromArgb(25, 65, 125) : Color.FromArgb(35, 35, 35));
+                using var font = new Font("Segoe UI", 10F, selected ? FontStyle.Bold : FontStyle.Regular);
+                var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                e.Graphics.DrawString(text, font, fg, e.Bounds, sf);
+            };
+            list.SelectedIndex = Math.Clamp(selectedIndex, 0, count - 1);
+            list.TopIndex = Math.Max(0, selectedIndex - 2);
+            return list;
+        }
+
+        private static Button CreatePopupFooterButton(string text, Color backColor, Color foreColor, int width)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Size = new Size(width, 26),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                BackColor = backColor,
+                ForeColor = foreColor,
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            return btn;
+        }
+
+        private static void DrawCalendarIcon(object? sender, PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var pen = new Pen(Color.FromArgb(75, 85, 95), 1.4F);
+            e.Graphics.DrawRectangle(pen, 7, 8, 13, 12);
+            e.Graphics.DrawLine(pen, 7, 12, 20, 12);
+            e.Graphics.DrawLine(pen, 10, 6, 10, 9);
+            e.Graphics.DrawLine(pen, 17, 6, 17, 9);
+        }
+
+        private static void DrawClockIcon(object? sender, PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var pen = new Pen(Color.FromArgb(75, 85, 95), 1.5F);
+            e.Graphics.DrawEllipse(pen, 7, 7, 13, 13);
+            e.Graphics.DrawLine(pen, 13.5F, 13.5F, 13.5F, 9.5F);
+            e.Graphics.DrawLine(pen, 13.5F, 13.5F, 16.5F, 15F);
         }
 
         // Построение нижней области со связанными таблицами для режима просмотра
