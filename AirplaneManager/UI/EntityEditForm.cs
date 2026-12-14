@@ -33,9 +33,9 @@ namespace AirplaneManager.UI
         private TextBox _txt3 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
         private TextBox _txt4 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
         private TextBox _txtAge = new TextBox { Width = 250, Font = new Font("Arial", 11) };
-        private NumericUpDown _num1 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Maximum = 1000000 };
-        private NumericUpDown _num2 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Maximum = 1000000 };
-        private NumericUpDown _num3 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Minimum = 1, Maximum = 2 };
+        private TextBox _txtNum1 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
+        private TextBox _txtNum2 = new TextBox { Width = 250, Font = new Font("Arial", 11) };
+        private NumericUpDown _num3 = new NumericUpDown { Width = 250, Font = new Font("Arial", 11), Minimum = 1, Maximum = 2, ReadOnly = true, BackColor = Color.White };
 
         private ComboBox _cmb1 = new ComboBox { Width = 250, Font = new Font("Arial", 11), DropDownStyle = ComboBoxStyle.DropDownList };
         private ComboBox _cmb2 = new ComboBox { Width = 250, Font = new Font("Arial", 11), DropDownStyle = ComboBoxStyle.DropDownList };
@@ -128,17 +128,18 @@ namespace AirplaneManager.UI
 
                 case EntityType.Airplane:
                     AddRow("Модель самолета:", _txt1);
-                    _num1.Minimum = 1; _num1.Value = 150;
-                    AddRow("Вместимость (пасс.):", _num1);
+                    _txtNum1.Text = "150";
+                    AddRow("Вместимость (пасс.):", _txtNum1);
                     break;
 
                 case EntityType.Passenger:
                     AddRow("Имя:", _txt1);
                     AddRow("Фамилия:", _txt2);
-                    _num1.Minimum = 1; _num1.Maximum = 120; _num1.Value = 25;
-                    AddRow("Возраст:", _num1);
+                    _txtAge.Text = "25";
+                    AddRow("Возраст:", _txtAge);
                     AddRow("Паспорт:", _txt3);
-                    AddRow("Бонусные мили:", _num2);
+                    _txtNum2.Text = "0";
+                    AddRow("Бонусные мили:", _txtNum2);
                     break;
 
                 case EntityType.Pilot:
@@ -147,10 +148,11 @@ namespace AirplaneManager.UI
                     _txtAge.Text = "30";
                     AddRow("Возраст:", _txtAge);
                     AddRow("Паспорт:", _txt3);
-                    _num2.Minimum = 0; _num2.Value = 500;
-                    AddRow("Налет часов:", _num2);
+                    _txtNum2.Text = "500";
+                    AddRow("Налет часов:", _txtNum2);
                     AddRow("Лицензия (6 цифр):", _txt4);
                     _num3.Minimum = 1; _num3.Maximum = 2; _num3.Value = 1;
+                    _num3.ReadOnly = true; _num3.BackColor = Color.White;
                     AddRow("Класс/Ранг пилота:", _num3);
                     break;
 
@@ -160,8 +162,8 @@ namespace AirplaneManager.UI
                     _txtAge.Text = "23";
                     AddRow("Возраст:", _txtAge);
                     AddRow("Паспорт:", _txt3);
-                    _num2.Minimum = 0; _num2.Value = 2;
-                    AddRow("Стаж работы (лет):", _num2);
+                    _txtNum2.Text = "2";
+                    AddRow("Стаж работы (лет):", _txtNum2);
                     AddRow("Языки (через запятую):", _txt4);
                     break;
 
@@ -400,6 +402,9 @@ namespace AirplaneManager.UI
             _txt3.TextChanged += (s, e) => ValidateFormInputs();
             _txt4.TextChanged += (s, e) => ValidateFormInputs();
             _txtAge.TextChanged += (s, e) => ValidateFormInputs();
+            _txtNum1.TextChanged += (s, e) => ValidateFormInputs();
+            _txtNum2.TextChanged += (s, e) => ValidateFormInputs();
+            _num3.KeyPress += (s, e) => e.Handled = true;
             _txtFlightDate.TextChanged += (s, e) => ValidateFormInputs();
             _txtFlightTime.TextChanged += (s, e) => ValidateFormInputs();
 
@@ -431,6 +436,11 @@ namespace AirplaneManager.UI
 
             _txt3.KeyPress += (s, e) =>
             {
+                if (_entityType != EntityType.Passenger && _entityType != EntityType.Pilot && _entityType != EntityType.FlightAttendant)
+                {
+                    return;
+                }
+
                 // Разрешаем только цифры и клавишу Backspace
                 if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar))
                 {
@@ -439,14 +449,11 @@ namespace AirplaneManager.UI
                 }
 
                 // Автоматическая вставка пробела после 4-й цифры
-                if (_entityType == EntityType.Passenger || _entityType == EntityType.Pilot || _entityType == EntityType.FlightAttendant)
+                string text = _txt3.Text;
+                if (text.Length == 4 && !text.EndsWith(" ") && !char.IsControl(e.KeyChar))
                 {
-                    string text = _txt3.Text;
-                    if (text.Length == 4 && !text.EndsWith(" ") && !char.IsControl(e.KeyChar))
-                    {
-                        _txt3.Text = text + " ";
-                        _txt3.SelectionStart = _txt3.Text.Length; // Переносим курсор в конец
-                    }
+                    _txt3.Text = text + " ";
+                    _txt3.SelectionStart = _txt3.Text.Length; // Переносим курсор в конец
                 }
             };
         }
@@ -465,19 +472,22 @@ namespace AirplaneManager.UI
                     break;
 
                 case EntityType.Airplane:
-                    if (string.IsNullOrWhiteSpace(_txt1.Text)) error = "Введите модель самолета";
+                    if (string.IsNullOrWhiteSpace(_txt1.Text))
+                        error = "Введите модель самолета";
+                    else if (!int.TryParse(_txtNum1.Text.Trim(), out int capacity) || capacity <= 0)
+                        error = "Вместимость самолета должна быть больше 0";
                     break;
 
                 case EntityType.Passenger:
-                    error = ValidatePersonInputs(requireLicense: false, validateAgeText: false);
+                    error = ValidatePersonInputs(requireLicense: false, minAge: 0, maxAge: 120, nonNegativeMetricError: "Неверное количество бонусных миль");
                     break;
 
                 case EntityType.FlightAttendant:
-                    error = ValidatePersonInputs(requireLicense: false, validateAgeText: true, maxAge: 70);
+                    error = ValidatePersonInputs(requireLicense: false, minAge: 18, maxAge: 70, nonNegativeMetricError: "Неверный стаж работы");
                     break;
 
                 case EntityType.Pilot:
-                    error = ValidatePersonInputs(requireLicense: true, validateAgeText: true, maxAge: 90);
+                    error = ValidatePersonInputs(requireLicense: true, minAge: 18, maxAge: 90, nonNegativeMetricError: "Неверный налет часов");
                     break;
 
                 case EntityType.Route:
@@ -486,7 +496,7 @@ namespace AirplaneManager.UI
                         error = "Введите номер маршрута";
                     else if (_existingRouteNumbers.Contains(routeNumber))
                         error = "Такой номер маршрута уже существует";
-                    else if (!double.TryParse(_txt2.Text.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double d) || d <= 0)
+                    else if (!double.TryParse(_txt2.Text.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double d) || !double.IsFinite(d) || d <= 0)
                         error = "Введите корректную длительность полета (> 0)";
                     else if (_cmb1.SelectedItem is not Airport depAirport)
                         error = "Выберите аэропорт вылета!";
@@ -521,7 +531,7 @@ namespace AirplaneManager.UI
         }
 
         // Проверка общих полей для сущностей, наследуемых от Person
-        private string ValidatePersonInputs(bool requireLicense, bool validateAgeText, int maxAge = 120)
+        private string ValidatePersonInputs(bool requireLicense, int minAge, int maxAge, string nonNegativeMetricError)
         {
             string firstName = _txt1.Text.Trim();
             string lastName = _txt2.Text.Trim();
@@ -535,11 +545,14 @@ namespace AirplaneManager.UI
             if (!Person.IsValidPersonName(firstName) || !Person.IsValidPersonName(lastName))
                 return "Имя и фамилия могут содержать только буквы кириллицы или латиницы!";
 
-            if (validateAgeText && (!int.TryParse(_txtAge.Text.Trim(), out int age) || age < 18 || age > maxAge))
+            if (!int.TryParse(_txtAge.Text.Trim(), out int age) || age < minAge || age > maxAge)
                 return "Неверный возраст";
 
             if (string.IsNullOrWhiteSpace(_txt3.Text) || _txt3.Text.Trim().Length != 11)
                 return "Введите паспорт в формате: XXXX XXXXXX";
+
+            if (!int.TryParse(_txtNum2.Text.Trim(), out int metricValue) || metricValue < 0)
+                return nonNegativeMetricError;
 
             if (requireLicense && (!int.TryParse(_txt4.Text, out int lic) || lic < 100000 || lic > 999999))
                 return "Лицензия пилота должна состоять ровно из 6 цифр!";
@@ -564,21 +577,21 @@ namespace AirplaneManager.UI
                     var pl = AirplaneCrudManager.GetById(id);
                     if (pl != null)
                     {
-                        _txt1.Text = pl.Model; _num1.Value = pl.Capacity;
+                        _txt1.Text = pl.Model; _txtNum1.Text = pl.Capacity.ToString();
                         if (_isReadOnly) PopulateAirplaneReadOnlyTable(pl.Id);
                     }
                     break;
                 case EntityType.Passenger:
                     var ps = PassengerCrudManager.GetById(id);
-                    if (ps != null) { _txt1.Text = ps.FirstName; _txt2.Text = ps.LastName; _num1.Value = ps.Age; _txt3.Text = ps.Passport; _num2.Value = ps.Bonus; }
+                    if (ps != null) { _txt1.Text = ps.FirstName; _txt2.Text = ps.LastName; _txtAge.Text = ps.Age.ToString(); _txt3.Text = ps.Passport; _txtNum2.Text = ps.Bonus.ToString(); }
                     break;
                 case EntityType.Pilot:
                     var pi = PilotCrudManager.GetById(id);
-                    if (pi != null) { _txt1.Text = pi.FirstName; _txt2.Text = pi.LastName; _txtAge.Text = pi.Age.ToString(); _txt3.Text = pi.Passport; _num2.Value = pi.FlightHours; _txt4.Text = pi.LicenseNumber.ToString(); _num3.Value = pi.Rang; }
+                    if (pi != null) { _txt1.Text = pi.FirstName; _txt2.Text = pi.LastName; _txtAge.Text = pi.Age.ToString(); _txt3.Text = pi.Passport; _txtNum2.Text = pi.FlightHours.ToString(); _txt4.Text = pi.LicenseNumber.ToString(); _num3.Value = pi.Rang; }
                     break;
                 case EntityType.FlightAttendant:
                     var fa = FlightAttendantCrudManager.GetById(id);
-                    if (fa != null) { _txt1.Text = fa.FirstName; _txt2.Text = fa.LastName; _txtAge.Text = fa.Age.ToString(); _txt3.Text = fa.Passport; _num2.Value = fa.Service; _txt4.Text = string.Join(", ", fa.Languages); }
+                    if (fa != null) { _txt1.Text = fa.FirstName; _txt2.Text = fa.LastName; _txtAge.Text = fa.Age.ToString(); _txt3.Text = fa.Passport; _txtNum2.Text = fa.Service.ToString(); _txt4.Text = string.Join(", ", fa.Languages); }
                     break;
                 case EntityType.Route:
                     var rt = RouteCrudManager.GetById(id);
@@ -694,9 +707,10 @@ namespace AirplaneManager.UI
 
                     case EntityType.Airplane:
                         // Создание объекта самолета с моделью и вместимостью
+                        int capacity = int.Parse(_txtNum1.Text.Trim());
                         var plane = _editId.HasValue
-                            ? new Airplane(id, _txt1.Text.Trim(), (int)_num1.Value)
-                            : new Airplane(_txt1.Text.Trim(), (int)_num1.Value);
+                            ? new Airplane(id, _txt1.Text.Trim(), capacity)
+                            : new Airplane(_txt1.Text.Trim(), capacity);
 
                         // Сохранение самолета в таблице airplanes
                         if (_editId.HasValue) AirplaneCrudManager.Update(plane);
@@ -705,9 +719,11 @@ namespace AirplaneManager.UI
 
                     case EntityType.Passenger:
                         // Создание объекта пассажира с возрастом, паспортом и бонусными милями
+                        int passengerAge = int.Parse(_txtAge.Text.Trim());
+                        int bonus = int.Parse(_txtNum2.Text.Trim());
                         var pass = _editId.HasValue
-                            ? new Passenger(id, _txt1.Text.Trim(), _txt2.Text.Trim(), (int)_num1.Value, _txt3.Text.Trim(), (int)_num2.Value)
-                            : new Passenger(_txt1.Text.Trim(), _txt2.Text.Trim(), (int)_num1.Value, _txt3.Text.Trim(), (int)_num2.Value);
+                            ? new Passenger(id, _txt1.Text.Trim(), _txt2.Text.Trim(), passengerAge, _txt3.Text.Trim(), bonus)
+                            : new Passenger(_txt1.Text.Trim(), _txt2.Text.Trim(), passengerAge, _txt3.Text.Trim(), bonus);
 
                         // Сохранение пассажира в таблице passengers
                         if (_editId.HasValue) PassengerCrudManager.Update(pass);
@@ -715,12 +731,13 @@ namespace AirplaneManager.UI
                         break;
 
                     case EntityType.Pilot:
-                        // Парсинг возраста и 6-значного номера летной лицензии
+                        // Парсинг возраста, налета часов и 6-значного номера летной лицензии
                         int pilotAge = int.Parse(_txtAge.Text.Trim());
+                        int flightHours = int.Parse(_txtNum2.Text.Trim());
                         int lic = int.Parse(_txt4.Text.Trim());
                         var pilot = _editId.HasValue
-                            ? new Pilot(id, _txt1.Text.Trim(), _txt2.Text.Trim(), pilotAge, _txt3.Text.Trim(), (int)_num2.Value, lic, (int)_num3.Value)
-                            : new Pilot(_txt1.Text.Trim(), _txt2.Text.Trim(), pilotAge, _txt3.Text.Trim(), (int)_num2.Value, lic, (int)_num3.Value);
+                            ? new Pilot(id, _txt1.Text.Trim(), _txt2.Text.Trim(), pilotAge, _txt3.Text.Trim(), flightHours, lic, (int)_num3.Value)
+                            : new Pilot(_txt1.Text.Trim(), _txt2.Text.Trim(), pilotAge, _txt3.Text.Trim(), flightHours, lic, (int)_num3.Value);
 
                         // Сохранение пилота в таблице pilots
                         if (_editId.HasValue) PilotCrudManager.Update(pilot);
@@ -728,12 +745,13 @@ namespace AirplaneManager.UI
                         break;
 
                     case EntityType.FlightAttendant:
-                        // Парсинг возраста и разделение строки языков по запятым в список
+                        // Парсинг возраста, стажа работы и разделение строки языков по запятым
                         int attendantAge = int.Parse(_txtAge.Text.Trim());
+                        int service = int.Parse(_txtNum2.Text.Trim());
                         var langs = _txt4.Text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
                         var att = _editId.HasValue
-                            ? new FlightAttendant(id, _txt1.Text.Trim(), _txt2.Text.Trim(), attendantAge, _txt3.Text.Trim(), (int)_num2.Value, langs)
-                            : new FlightAttendant(_txt1.Text.Trim(), _txt2.Text.Trim(), attendantAge, _txt3.Text.Trim(), (int)_num2.Value, langs);
+                            ? new FlightAttendant(id, _txt1.Text.Trim(), _txt2.Text.Trim(), attendantAge, _txt3.Text.Trim(), service, langs)
+                            : new FlightAttendant(_txt1.Text.Trim(), _txt2.Text.Trim(), attendantAge, _txt3.Text.Trim(), service, langs);
 
                         // Сохранение бортпроводника в таблице flight_attendants
                         if (_editId.HasValue) FlightAttendantCrudManager.Update(att);
@@ -834,18 +852,15 @@ namespace AirplaneManager.UI
         // Блокировка всех полей ввода при открытии формы в режиме просмотра
         private void ApplyReadOnlyState()
         {
-            foreach (var txt in new[] { _txt1, _txt2, _txt3, _txt4, _txtAge, _txtFlightDate, _txtFlightTime })
+            foreach (var txt in new[] { _txt1, _txt2, _txt3, _txt4, _txtAge, _txtNum1, _txtNum2, _txtFlightDate, _txtFlightTime })
             {
                 txt.ReadOnly = true;
                 txt.BackColor = Color.White;
             }
 
-            foreach (var num in new[] { _num1, _num2, _num3 })
-            {
-                num.ReadOnly = true;
-                num.Increment = 0;
-                num.Enabled = false;
-            }
+            _num3.ReadOnly = true;
+            _num3.Increment = 0;
+            _num3.Enabled = false;
 
             _cmb1.Enabled = false;
             _cmb2.Enabled = false;
